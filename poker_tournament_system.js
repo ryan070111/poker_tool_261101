@@ -90,9 +90,22 @@
     }
 
     function sanitizeNonNegative(inputEl, minVal = 0) {
-      if (!inputEl) return;
-      let val = parseInt(inputEl.value);
-      if (isNaN(val) || val < minVal) inputEl.value = minVal;
+      if (!inputEl || inputEl.value === '') return; // 空值保留 (部分欄位為自動計算)
+      const val = parseFloat(inputEl.value);
+      if (!isNaN(val) && val < minVal) inputEl.value = minVal;
+    }
+
+    function attachNonNegativeGuards() {
+      document.querySelectorAll('input[type="number"][min="0"]').forEach(el => {
+        // capture 階段先修正數值，再讓原有 oninput 處理器讀到已修正的值
+        el.addEventListener('input', () => sanitizeNonNegative(el, 0), true);
+        el.addEventListener('blur', () => sanitizeNonNegative(el, 0));
+      });
+    }
+
+    function getHandNetBB(h) {
+      if (h.bbDiff !== undefined && h.bbDiff !== null) return h.bbDiff;
+      return h.currentBB > 0 ? (h.chipDiff / h.currentBB) : 0;
     }
 
     function clearAllLocalStorageData() {
@@ -104,7 +117,9 @@
       localStorage.removeItem('poker_system_queue');
       localStorage.removeItem('poker_career_active');
       localStorage.removeItem('poker_career_history');
-      localStorage.removeItem('poker_career_waiting_queue');
+      localStorage.removeItem('poker_career_waiting_queue'); // 舊版遺留 key，順便清除
+      localStorage.removeItem('poker_system_table_size');
+      localStorage.removeItem('poker_system_username');
 
       activeTourney = null;
       editingOriginTourneyId = null;
@@ -123,6 +138,7 @@
       initMatrixDOM('poker-matrix', onMatrixCellClicked);
       initMatrixDOM('analytics-matrix', onAnalyticsCellClicked);
       loadStorageData();
+      attachNonNegativeGuards();
       initDefaultDateTime();
       renderDynamicPositionButtons();
       renderDashboard();
@@ -239,11 +255,13 @@
 
     function renderDashboard() {
       const hour = new Date().getHours();
-      let greeting = '你好，撲克手！';
-      if (hour >= 23 || hour < 5) greeting = '夜深了，林林！';
-      else if (hour < 11) greeting = '早安，今天也是專注的一天！';
-      else if (hour < 17) greeting = '下午好，調整呼吸迎接每一局！';
-      else greeting = '晚上好，祝今晚好運常伴！';
+      const userName = (localStorage.getItem('poker_system_username') || '').trim();
+      const nm = userName ? `，${userName}` : '';
+      let greeting = `你好${userName ? '，' + userName : '，撲克手'}！`;
+      if (hour >= 23 || hour < 5) greeting = `夜深了${nm}！`;
+      else if (hour < 11) greeting = `早安${nm}，今天也是專注的一天！`;
+      else if (hour < 17) greeting = `下午好${nm}，調整呼吸迎接每一局！`;
+      else greeting = `晚上好${nm}，祝今晚好運常伴！`;
       const elGreet = document.getElementById('dash-greeting');
       if (elGreet) elGreet.textContent = greeting;
 
@@ -253,10 +271,17 @@
 
       const recent15 = careerTournaments.slice(0, 15);
       let rBuyin = 0, rCashout = 0, rMins = 0;
+      let timedProfit = 0, timedBB = 0, timedHandCount = 0; // 只統計有時長資料的賽事
       recent15.forEach(t => {
         rBuyin += (t.buyin || 0);
         rCashout += (t.cashout || 0);
-        rMins += (t.totalMinutes || 0);
+        if ((t.totalMinutes || 0) > 0) {
+          rMins += t.totalMinutes;
+          timedProfit += (t.cashout || 0) - (t.buyin || 0);
+          (t.hands || []).forEach(h => {
+            if (!h.type || h.type === 'hand') { timedBB += getHandNetBB(h); timedHandCount++; }
+          });
+        }
       });
 
       const rProfit = rCashout - rBuyin;
@@ -266,10 +291,24 @@
         profitEl.className = `text-2xl sm:text-3xl font-black font-mono mt-1 ${rProfit >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
       }
 
-      const rHours = rMins > 0 ? (rMins / 60) : 1;
-      const hourly = Math.round(rProfit / rHours);
       const elHourly = document.getElementById('kpi-hourly-rate');
-      if (elHourly) elHourly.textContent = `${hourly >= 0 ? '+' : ''}${hourly.toLocaleString()} NTD`;
+      if (elHourly) {
+        if (rMins > 0) {
+          const hourly = Math.round(timedProfit / (rMins / 60));
+          elHourly.textContent = `${hourly >= 0 ? '+' : ''}${hourly.toLocaleString()} NTD`;
+        } else {
+          elHourly.textContent = '--';
+        }
+      }
+      const elBBHour = document.getElementById('kpi-bb-hour');
+      if (elBBHour) {
+        if (rMins > 0 && timedHandCount > 0) {
+          const bbh = timedBB / (rMins / 60);
+          elBBHour.textContent = `${bbh >= 0 ? '+' : ''}${bbh.toFixed(1)} BB`;
+        } else {
+          elBBHour.textContent = '--';
+        }
+      }
       
       const roi = rBuyin > 0 ? ((rProfit / rBuyin) * 100).toFixed(1) : 0;
       const elRoi = document.getElementById('kpi-roi');
@@ -319,25 +358,29 @@
             if (!h.type || h.type === 'hand') {
               totalHands++;
               if (h.isVpip) vpipHands++;
-              if (h.actionType && h.actionType.includes('3-Bet')) threeBetHands++;
+              if (h.actionType && /3\s*-?\s*bet/i.test(h.actionType)) threeBetHands++;
             }
           });
         }
       });
 
-      const vpipRate = totalHands > 0 ? (vpipHands / totalHands) * 100 : 25;
-      const threeBetRate = totalHands > 0 ? (threeBetHands / totalHands) * 100 : 8;
+      const vpipRate = totalHands > 0 ? (vpipHands / totalHands) * 100 : 0;
+      const threeBetRate = totalHands > 0 ? (threeBetHands / totalHands) * 100 : 0;
+      const MIN_SAMPLE = 10;
+      const setNoData = (el) => { el.textContent = '資料不足'; el.className = 'text-slate-500 font-bold text-xs'; };
 
       const vpipTag = document.getElementById('tag-vpip-val');
       if (vpipTag) {
-        if (vpipRate > 32) { vpipTag.textContent = '偏高 (Loose)'; vpipTag.className = 'text-rose-400 font-bold text-xs'; }
+        if (totalHands < MIN_SAMPLE) setNoData(vpipTag);
+        else if (vpipRate > 32) { vpipTag.textContent = '偏高 (Loose)'; vpipTag.className = 'text-rose-400 font-bold text-xs'; }
         else if (vpipRate < 18) { vpipTag.textContent = '偏低 (Tight)'; vpipTag.className = 'text-cyan-400 font-bold text-xs'; }
         else { vpipTag.textContent = '健康 (20-30%)'; vpipTag.className = 'text-emerald-400 font-bold text-xs'; }
       }
 
       const tbTag = document.getElementById('tag-3b-val');
       if (tbTag) {
-        if (threeBetRate > 12) { tbTag.textContent = '3bet 偏多 ↗'; tbTag.className = 'text-rose-400 font-bold text-xs'; }
+        if (totalHands < MIN_SAMPLE) setNoData(tbTag);
+        else if (threeBetRate > 12) { tbTag.textContent = '3bet 偏多 ↗'; tbTag.className = 'text-rose-400 font-bold text-xs'; }
         else if (threeBetRate < 5) { tbTag.textContent = '3bet 偏少 ↘'; tbTag.className = 'text-cyan-400 font-bold text-xs'; }
         else { tbTag.textContent = '標準 (7-10%)'; tbTag.className = 'text-emerald-400 font-bold text-xs'; }
       }
@@ -345,8 +388,32 @@
       const rebuyTag = document.getElementById('tag-rebuy-val');
       if (rebuyTag) {
         const avgRebuy = careerTournaments.length > 0 ? (totalRebuys / careerTournaments.length) : 0;
-        if (avgRebuy > 1.2) { rebuyTag.textContent = '偏高 (多次補碼)'; rebuyTag.className = 'text-amber-400 font-bold text-xs'; }
+        if (careerTournaments.length === 0) setNoData(rebuyTag);
+        else if (avgRebuy > 1.2) { rebuyTag.textContent = '偏高 (多次補碼)'; rebuyTag.className = 'text-amber-400 font-bold text-xs'; }
         else { rebuyTag.textContent = '健康 (控制良好)'; rebuyTag.className = 'text-emerald-400 font-bold text-xs'; }
+      }
+
+      // 水下抗挫韌性：大輸 (≥10BB) 之後下一手的 VPIP，與整體 VPIP 比較
+      const tiltTag = document.getElementById('tag-tilt-val');
+      if (tiltTag) {
+        let afterLossHands = 0, afterLossVpip = 0;
+        careerTournaments.forEach(t => {
+          const hs = (t.hands || []).filter(h => !h.type || h.type === 'hand');
+          for (let i = 1; i < hs.length; i++) {
+            if (getHandNetBB(hs[i - 1]) <= -10) {
+              afterLossHands++;
+              if (hs[i].isVpip) afterLossVpip++;
+            }
+          }
+        });
+        if (afterLossHands < 8 || totalHands < MIN_SAMPLE) {
+          setNoData(tiltTag);
+        } else {
+          const diff = (afterLossVpip / afterLossHands) * 100 - vpipRate;
+          if (diff > 10) { tiltTag.textContent = '易上頭 (輸後變鬆) ↗'; tiltTag.className = 'text-rose-400 font-bold text-xs'; }
+          else if (diff < -10) { tiltTag.textContent = '輸後轉緊 ↘'; tiltTag.className = 'text-cyan-400 font-bold text-xs'; }
+          else { tiltTag.textContent = '穩定'; tiltTag.className = 'text-emerald-400 font-bold text-xs'; }
+        }
       }
     }
 
@@ -1442,18 +1509,15 @@ function confirmQuickManualEntry() {
     // --- TAB 4: 深度手牌與 GTO 庫 ---
     function calculateGlobalHandAnalytics() {
       const allHands = [];
+      // 只統計已結算的賽事，不含進行中 (或載回編輯中) 的賽事
       careerTournaments.forEach(t => {
+        if (t.status === 'active') return;
         if (t.hands) {
           t.hands.forEach(h => {
             if (!h.type || h.type === 'hand') allHands.push({ ...h, tourneyName: t.name });
           });
         }
       });
-      if (activeTourney && activeTourney.hands) {
-        activeTourney.hands.forEach(h => {
-          if (!h.type || h.type === 'hand') allHands.push({ ...h, tourneyName: activeTourney.name });
-        });
-      }
 
       const map = {};
       MATRIX_LABELS.forEach(lbl => {
@@ -1464,7 +1528,7 @@ function confirmQuickManualEntry() {
         if (map[h.hand]) {
           map[h.hand].total++;
           if (h.isVpip) map[h.hand].vpipCount++;
-          const bbNet = h.bbDiff || (h.currentBB > 0 ? (h.chipDiff / h.currentBB) : 0);
+          const bbNet = getHandNetBB(h);
           map[h.hand].netBB += bbNet;
           map[h.hand].records.push(h);
         }
@@ -1682,6 +1746,14 @@ function confirmQuickManualEntry() {
 
       const startDate = customStartTimeStr ? new Date(customStartTimeStr) : new Date(activeTourney.startTime || Date.now());
       const endDate = customEndTimeStr ? new Date(customEndTimeStr) : new Date();
+      if (isNaN(startDate.getTime()) || isNaN(endDate.getTime())) {
+        showToast('開始或結束時間格式不正確！', 'error');
+        return;
+      }
+      if (endDate <= startDate) {
+        showToast('結束時間必須晚於開始時間，請重新確認！', 'error');
+        return;
+      }
       const totalMinutes = Math.max(1, Math.round((endDate - startDate) / 60000));
 
       activeTourney.startTime = startDate.toISOString();
@@ -1728,26 +1800,35 @@ function confirmQuickManualEntry() {
     }
 
     function loadStorageData() {
-      try {
-        const a = localStorage.getItem('poker_system_active');
-        if (a) activeTourney = JSON.parse(a);
-        const h = localStorage.getItem('poker_system_history');
-        if (h) careerTournaments = JSON.parse(h);
-        const q = localStorage.getItem('poker_system_queue');
-        if (q) waitingHandQueue = JSON.parse(q);
-        const t = localStorage.getItem('poker_system_table_size');
-        if (t) {
-          currentTableSize = parseInt(t);
-          const sel = document.getElementById('table-player-count');
-          if (sel) sel.value = t;
+      const safeLoad = (key, apply) => {
+        const raw = localStorage.getItem(key);
+        if (!raw) return;
+        try {
+          apply(JSON.parse(raw));
+        } catch (e) {
+          // 資料損毀：先備份原始字串，避免下次存檔直接覆蓋
+          try { localStorage.setItem(`${key}_corrupt_backup_${Date.now()}`, raw); } catch (_) {}
+          console.error(`讀取 ${key} 失敗`, e);
+          setTimeout(() => showToast(`本機資料「${key}」已損毀，已備份原始內容並以空資料啟動`, 'error'), 500);
         }
-      } catch (e) {}
+      };
+      safeLoad('poker_system_active', v => { activeTourney = v; });
+      safeLoad('poker_system_history', v => { if (Array.isArray(v)) careerTournaments = v; else throw new Error('history is not an array'); });
+      safeLoad('poker_system_queue', v => { if (Array.isArray(v)) waitingHandQueue = v; else throw new Error('queue is not an array'); });
+      const t = localStorage.getItem('poker_system_table_size');
+      if (t && !isNaN(parseInt(t))) {
+        currentTableSize = parseInt(t);
+        const sel = document.getElementById('table-player-count');
+        if (sel) sel.value = t;
+      }
     }
 
     function openSettingsModal() {
       document.getElementById('modal-settings').classList.remove('hidden');
       const cfgEl = document.getElementById('cfg-firebase-json');
       if (cfgEl) cfgEl.value = localStorage.getItem('poker_system_fb_cfg') || JSON.stringify(DEFAULT_FB_CONFIG, null, 2);
+      const unEl = document.getElementById('cfg-user-name');
+      if (unEl) unEl.value = localStorage.getItem('poker_system_username') || '';
       const rmEl = document.getElementById('cfg-room-code');
       if (rmEl) rmEl.value = localStorage.getItem('poker_system_fb_room') || 'my_tourney_career';
       const syncEl = document.getElementById('cfg-auto-sync');
@@ -1765,6 +1846,11 @@ function confirmQuickManualEntry() {
       const room = document.getElementById('cfg-room-code')?.value.trim() || 'my_tourney_career';
       const autoSync = document.getElementById('cfg-auto-sync')?.checked;
       const autoDl = document.getElementById('cfg-auto-download-on-load')?.checked;
+
+      const userName = (document.getElementById('cfg-user-name')?.value || '').trim();
+      if (userName) localStorage.setItem('poker_system_username', userName);
+      else localStorage.removeItem('poker_system_username');
+      renderDashboard();
 
       let parsed;
       try { parsed = JSON.parse(rawCfg); } catch (e) { showToast('JSON 格式錯誤！', 'error'); return; }
