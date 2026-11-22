@@ -119,27 +119,201 @@
       showToast('已成功清除所有本機暫存！', 'success');
     }
 
-    let isMatrixUIHidden = false;
+    let handInputMode = 'keypad'; // 'keypad' | 'matrix' | 'hidden'
+    let kpRanks = [];
+    let kpSuit = null; // 's' | 'o' | null
+
+    function setHandInputMode(mode) {
+      handInputMode = mode;
+      localStorage.setItem('poker_system_input_mode', mode);
+      applyHandInputMode();
+    }
 
     function toggleMatrixUIVisibility(forceState) {
       if (typeof forceState === 'boolean') {
-        isMatrixUIHidden = forceState;
+        setHandInputMode(forceState ? 'hidden' : 'keypad');
       } else {
-        isMatrixUIHidden = !isMatrixUIHidden;
+        setHandInputMode(handInputMode === 'hidden' ? 'keypad' : 'hidden');
       }
-      localStorage.setItem('poker_system_matrix_hidden', isMatrixUIHidden ? '1' : '0');
-      applyMatrixUIVisibility();
     }
 
-    function applyMatrixUIVisibility() {
-      const bodyEl = document.getElementById('matrix-ui-body');
+    function applyHandInputMode() {
+      const keypadEl = document.getElementById('keypad-ui-body');
+      const matrixEl = document.getElementById('matrix-ui-body');
       const bannerEl = document.getElementById('matrix-hidden-banner');
-      const btnEl = document.getElementById('btn-toggle-matrix-ui');
+      const titleEl = document.getElementById('input-panel-title');
 
-      if (bodyEl) bodyEl.classList.toggle('hidden', isMatrixUIHidden);
-      if (bannerEl) bannerEl.classList.toggle('hidden', !isMatrixUIHidden);
-      if (btnEl) {
-        btnEl.textContent = isMatrixUIHidden ? '👁️ 顯示矩陣' : '🙈 隱藏矩陣';
+      const btnKeypad = document.getElementById('btn-mode-keypad');
+      const btnMatrix = document.getElementById('btn-mode-matrix');
+      const btnHidden = document.getElementById('btn-toggle-matrix-ui');
+
+      if (keypadEl) keypadEl.classList.toggle('hidden', handInputMode !== 'keypad');
+      if (matrixEl) matrixEl.classList.toggle('hidden', handInputMode !== 'matrix');
+      if (bannerEl) bannerEl.classList.toggle('hidden', handInputMode !== 'hidden');
+
+      if (titleEl) {
+        if (handInputMode === 'keypad') titleEl.textContent = '手牌快速輸入';
+        else if (handInputMode === 'matrix') titleEl.textContent = '手牌熱度圖';
+        else titleEl.textContent = '輸入面板 (已隱藏)';
+      }
+
+      if (btnKeypad) {
+        btnKeypad.className = handInputMode === 'keypad'
+          ? 'px-2 py-0.5 rounded bg-blue-600 text-white font-bold transition cursor-pointer'
+          : 'px-2 py-0.5 rounded text-slate-400 hover:text-white font-bold transition cursor-pointer';
+      }
+      if (btnMatrix) {
+        btnMatrix.className = handInputMode === 'matrix'
+          ? 'px-2 py-0.5 rounded bg-blue-600 text-white font-bold transition cursor-pointer'
+          : 'px-2 py-0.5 rounded text-slate-400 hover:text-white font-bold transition cursor-pointer';
+      }
+      if (btnHidden) {
+        btnHidden.className = handInputMode === 'hidden'
+          ? 'px-2 py-0.5 rounded bg-amber-600 text-slate-950 font-bold transition cursor-pointer'
+          : 'px-2 py-0.5 rounded text-amber-300 hover:text-amber-200 font-bold transition cursor-pointer';
+      }
+    }
+
+    function getComposedKeypadHand() {
+      if (kpRanks.length === 0) return null;
+      if (kpRanks.length === 1) return null;
+      let r1 = kpRanks[0];
+      let r2 = kpRanks[1];
+      const i1 = RANKS.indexOf(r1);
+      const i2 = RANKS.indexOf(r2);
+      if (i1 === i2) {
+        return r1 + r2; // 對子 (例如 88, AA)
+      }
+      if (i1 > i2) {
+        const tmp = r1; r1 = r2; r2 = tmp;
+      }
+      const suitSuffix = kpSuit || 'o'; // 若未選同花/雜色預設雜色 o
+      return r1 + r2 + suitSuffix;
+    }
+
+    function pressKeypadRank(rank) {
+      if (navigator.vibrate) {
+        try { navigator.vibrate(12); } catch (e) {}
+      }
+      if (kpRanks.length >= 2) {
+        kpRanks = [rank];
+        kpSuit = null;
+      } else {
+        kpRanks.push(rank);
+        if (kpRanks.length === 2 && kpRanks[0] === kpRanks[1]) {
+          kpSuit = null; // 對子無同花/雜色
+        }
+      }
+      renderKeypadState();
+    }
+
+    function pressKeypadSuit(suit) {
+      if (navigator.vibrate) {
+        try { navigator.vibrate(12); } catch (e) {}
+      }
+      if (kpRanks.length === 2 && kpRanks[0] === kpRanks[1]) {
+        return; // 對子不套用 s/o
+      }
+      kpSuit = (kpSuit === suit) ? null : suit;
+      renderKeypadState();
+    }
+
+    function clearKeypadInput() {
+      kpRanks = [];
+      kpSuit = null;
+      renderKeypadState();
+    }
+
+    function confirmKeypadEnter() {
+      if (!activeTourney) {
+        showToast('請先建立或載入一場錦標賽！', 'warn');
+        return;
+      }
+      if (kpRanks.length === 0) {
+        showToast('請先點選兩張底牌（例如 A 與 K）！', 'warn');
+        return;
+      }
+      if (kpRanks.length === 1) {
+        // 若只點了一張牌就按 Enter，自動視為對子 (例如點 A 按 Enter -> AA)
+        kpRanks.push(kpRanks[0]);
+      }
+      const hand = getComposedKeypadHand();
+      if (!hand || !MATRIX_LABELS.includes(hand)) {
+        showToast('手牌組合無效，請重新點選！', 'warn');
+        return;
+      }
+      if (navigator.vibrate) {
+        try { navigator.vibrate(25); } catch (e) {}
+      }
+      onMatrixCellClicked(hand);
+      showToast(`已帶入底牌：${hand}`, 'success');
+      clearKeypadInput();
+    }
+
+    function renderKeypadState() {
+      const previewEl = document.getElementById('keypad-preview-text');
+      const hintEl = document.getElementById('keypad-suit-hint');
+      const btnSuited = document.getElementById('btn-kp-suited');
+      const btnOffsuit = document.getElementById('btn-kp-offsuit');
+
+      const isPair = (kpRanks.length === 2 && kpRanks[0] === kpRanks[1]);
+
+      // 更新數字/字母按鈕選中態
+      document.querySelectorAll('.kp-rank-btn').forEach(btn => {
+        const r = btn.dataset.kpRank;
+        const countSelected = kpRanks.filter(x => x === r).length;
+        if (countSelected >= 2) {
+          btn.className = 'kp-rank-btn h-12 sm:h-11 rounded-xl bg-amber-500 border-2 border-amber-300 text-lg font-black font-mono text-slate-950 shadow-lg transition cursor-pointer';
+        } else if (countSelected === 1) {
+          btn.className = 'kp-rank-btn h-12 sm:h-11 rounded-xl bg-amber-600/90 border border-amber-400 text-lg font-black font-mono text-white shadow transition cursor-pointer';
+        } else {
+          btn.className = 'kp-rank-btn h-12 sm:h-11 rounded-xl bg-slate-950 hover:bg-slate-800 active:scale-95 border border-slate-700 text-lg font-black font-mono text-white shadow transition cursor-pointer';
+        }
+      });
+
+      // 更新 s / o 按鈕狀態
+      if (btnSuited) {
+        if (isPair) {
+          btnSuited.disabled = true;
+          btnSuited.className = 'flex-1 rounded-lg bg-slate-950/40 border border-slate-900 font-mono font-black text-sm text-slate-700 cursor-not-allowed';
+        } else {
+          btnSuited.disabled = false;
+          btnSuited.className = kpSuit === 's'
+            ? 'flex-1 rounded-lg bg-pink-600 border border-pink-400 font-mono font-black text-sm text-white shadow transition cursor-pointer'
+            : 'flex-1 rounded-lg bg-slate-950 hover:bg-slate-800 active:scale-95 border border-slate-700 font-mono font-black text-sm text-pink-300 transition cursor-pointer';
+        }
+      }
+
+      if (btnOffsuit) {
+        if (isPair) {
+          btnOffsuit.disabled = true;
+          btnOffsuit.className = 'flex-1 rounded-lg bg-slate-950/40 border border-slate-900 font-mono font-black text-sm text-slate-700 cursor-not-allowed';
+        } else {
+          btnOffsuit.disabled = false;
+          btnOffsuit.className = kpSuit === 'o'
+            ? 'flex-1 rounded-lg bg-cyan-600 border border-cyan-400 font-mono font-black text-sm text-white shadow transition cursor-pointer'
+            : 'flex-1 rounded-lg bg-slate-950 hover:bg-slate-800 active:scale-95 border border-slate-700 font-mono font-black text-sm text-cyan-300 transition cursor-pointer';
+        }
+      }
+
+      if (previewEl && hintEl) {
+        if (kpRanks.length === 0) {
+          previewEl.textContent = '--';
+          hintEl.textContent = kpSuit === 's' ? '已預選同花 (s)' : (kpSuit === 'o' ? '已預選雜色 (o)' : '依序點兩張牌');
+        } else if (kpRanks.length === 1) {
+          previewEl.textContent = kpRanks[0] + (kpSuit || '_');
+          hintEl.textContent = '請點第二張牌（再點一次為對子）';
+        } else {
+          const composed = getComposedKeypadHand();
+          previewEl.textContent = composed;
+          if (isPair) {
+            hintEl.textContent = '口袋對子 (按 Enter 帶入)';
+          } else if (!kpSuit) {
+            hintEl.textContent = '未選同花預設雜色 o，可點 s 切換';
+          } else {
+            hintEl.textContent = kpSuit === 's' ? '同花 Suited (按 Enter 帶入)' : '雜色 Offsuit (按 Enter 帶入)';
+          }
+        }
       }
     }
 
@@ -147,8 +321,16 @@
       initMatrixDOM('poker-matrix', onMatrixCellClicked);
       initMatrixDOM('analytics-matrix', onAnalyticsCellClicked);
       loadStorageData();
-      isMatrixUIHidden = localStorage.getItem('poker_system_matrix_hidden') === '1';
-      applyMatrixUIVisibility();
+      const savedMode = localStorage.getItem('poker_system_input_mode');
+      if (savedMode) {
+        handInputMode = savedMode;
+      } else if (localStorage.getItem('poker_system_matrix_hidden') === '1') {
+        handInputMode = 'hidden';
+      } else {
+        handInputMode = 'keypad';
+      }
+      applyHandInputMode();
+      renderKeypadState();
       initDefaultDateTime();
       renderDynamicPositionButtons();
       renderDashboard();
@@ -1822,13 +2004,19 @@ function confirmQuickManualEntry() {
         isCloudConfigured = true;
         const led = document.getElementById('cloud-led');
         if (led) led.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+        const ledM = document.getElementById('cloud-led-mobile');
+        if (ledM) ledM.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0';
         const txt = document.getElementById('cloud-status-text');
         if (txt) txt.textContent = `已連通 (${room})`;
+        const txtM = document.getElementById('cloud-status-text-mobile');
+        if (txtM) txtM.textContent = `已連通`;
 
         firestoreDB.collection('tournament_careers').doc(room).onSnapshot(doc => {
           if (doc.exists) {
             const statusTxt = document.getElementById('cloud-status-text');
             if (statusTxt) statusTxt.textContent = `雲端最新 (${doc.data().updatedAt || '已同步'})`;
+            const statusTxtM = document.getElementById('cloud-status-text-mobile');
+            if (statusTxtM) statusTxtM.textContent = `${doc.data().updatedAt || '已同步'}`;
           }
         });
 
@@ -1842,8 +2030,12 @@ function confirmQuickManualEntry() {
       } catch (err) {
         const led = document.getElementById('cloud-led');
         if (led) led.className = 'w-2 h-2 rounded-full bg-slate-500';
+        const ledM = document.getElementById('cloud-led-mobile');
+        if (ledM) ledM.className = 'w-2 h-2 rounded-full bg-slate-500 shrink-0';
         const txt = document.getElementById('cloud-status-text');
         if (txt) txt.textContent = '未連線';
+        const txtM = document.getElementById('cloud-status-text-mobile');
+        if (txtM) txtM.textContent = '未連線';
       }
     }
 

@@ -75,32 +75,43 @@
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
 </head>
-<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col font-sans text-xs sm:text-sm">
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col font-sans text-xs sm:text-sm overflow-x-hidden">
 
   <!-- Header -->
-  <header class="bg-slate-900/90 backdrop-blur-md border-b border-slate-800 px-3 sm:px-6 py-2.5 flex flex-wrap justify-between items-center gap-2 sticky top-0 z-40">
-    <div class="flex items-center gap-2">
-      <span class="text-xl sm:text-2xl">♠️</span>
-      <div>
-        <h1 class="text-sm sm:text-base font-bold tracking-wide text-white">錦標賽專業戰情與數據管理系統</h1>
-        <p class="text-[10px] sm:text-xs text-slate-400">雙軸平滑折線圖 / 結算時間自訂 / HTML安全轉義 / 雲端備份防誤觸</p>
+    <!-- Header -->
+  <header class="bg-slate-900/95 backdrop-blur-md border-b border-slate-800 px-3 sm:px-6 py-2 sm:py-2.5 flex flex-col sm:flex-row sm:flex-wrap justify-between items-stretch sm:items-center gap-2 sticky top-0 z-40 w-full max-w-full">
+    <div class="flex items-center justify-between gap-2 min-w-0">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="text-xl sm:text-2xl shrink-0">♠️</span>
+        <div class="min-w-0">
+          <h1 class="text-xs sm:text-base font-bold tracking-wide text-white truncate">錦標賽專業戰情與數據管理系統</h1>
+          <p class="text-[10px] sm:text-xs text-slate-400 truncate hidden sm:block">雙軸平滑折線圖 / 結算時間自訂 / HTML安全轉義 / 雲端備份防誤觸</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 shrink-0 sm:hidden">
+        <div id="cloud-pill-mobile" onclick="openSettingsModal()" class="cursor-pointer bg-slate-950 border border-slate-700 hover:border-cyan-500 px-2 py-1 rounded-full flex items-center gap-1 transition text-[10px]">
+          <span id="cloud-led-mobile" class="w-2 h-2 rounded-full bg-slate-500 shrink-0"></span>
+          <span id="cloud-status-text-mobile" class="text-slate-300 font-mono max-w-[84px] truncate">連線中</span>
+        </div>
+        <button onclick="openSettingsModal()" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/40 text-xs">⚙️</button>
       </div>
     </div>
     
-    <div class="flex items-center gap-1.5 sm:gap-2">
-      <div id="cloud-pill" onclick="openSettingsModal()" class="cursor-pointer bg-slate-950 border border-slate-700 hover:border-cyan-500 px-2.5 py-1 rounded-full flex items-center gap-1.5 transition text-[11px]">
+    <div class="flex items-center gap-1.5 sm:gap-2 w-full sm:w-auto">
+      <div id="cloud-pill" onclick="openSettingsModal()" class="hidden sm:flex cursor-pointer bg-slate-950 border border-slate-700 hover:border-cyan-500 px-2.5 py-1 rounded-full items-center gap-1.5 transition text-[11px] shrink-0">
         <span id="cloud-led" class="w-2 h-2 rounded-full bg-slate-500"></span>
         <span id="cloud-status-text" class="text-slate-300 font-mono">雲端連接中...</span>
       </div>
 
-      <nav class="flex items-center gap-1 bg-slate-950 p-1 rounded-lg border border-slate-800">
-        <button onclick="switchMainTab('dashboard')" id="tab-btn-dashboard" class="px-2.5 py-1 rounded font-bold text-white bg-blue-600 transition text-xs whitespace-nowrap">🏠 儀表板</button>
-        <button onclick="switchMainTab('live')" id="tab-btn-live" class="px-2.5 py-1 rounded font-medium text-slate-400 hover:text-white transition text-xs whitespace-nowrap">🔴 實戰戰情</button>
-        <button onclick="switchMainTab('review')" id="tab-btn-review" class="px-2.5 py-1 rounded font-medium text-slate-400 hover:text-white transition text-xs whitespace-nowrap">📜 覆盤回放</button>
-        <button onclick="switchMainTab('analytics')" id="tab-btn-analytics" class="px-2.5 py-1 rounded font-medium text-slate-400 hover:text-white transition text-xs whitespace-nowrap">📊 深度GTO庫</button>
+      <nav class="grid grid-cols-4 sm:flex items-center gap-1 bg-slate-950 p-1 rounded-lg border border-slate-800 w-full sm:w-auto">
+        <button onclick="switchMainTab('dashboard')" id="tab-btn-dashboard" class="px-1.5 sm:px-2.5 py-1.5 sm:py-1 rounded font-bold text-white bg-blue-600 transition text-[11px] sm:text-xs whitespace-nowrap text-center">🏠 儀表板</button>
+        <button onclick="switchMainTab('live')" id="tab-btn-live" class="px-1.5 sm:px-2.5 py-1.5 sm:py-1 rounded font-medium text-slate-400 hover:text-white transition text-[11px] sm:text-xs whitespace-nowrap text-center">🔴 實戰戰情</button>
+        <button onclick="switchMainTab('review')" id="tab-btn-review" class="px-1.5 sm:px-2.5 py-1.5 sm:py-1 rounded font-medium text-slate-400 hover:text-white transition text-[11px] sm:text-xs whitespace-nowrap text-center">📜 覆盤回放</button>
+        <button onclick="switchMainTab('analytics')" id="tab-btn-analytics" class="px-1.5 sm:px-2.5 py-1.5 sm:py-1 rounded font-medium text-slate-400 hover:text-white transition text-[11px] sm:text-xs whitespace-nowrap text-center">📊 GTO庫</button>
       </nav>
 
-      <button onclick="openSettingsModal()" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/40 text-xs">⚙️</button>
+      <button onclick="openSettingsModal()" class="hidden sm:inline-flex px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/40 text-xs shrink-0">⚙️</button>
     </div>
   </header>
 
@@ -375,22 +386,85 @@
 
         <!-- 電腦版三欄排版 -->
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4 items-start">
-          <!-- Col 1: 13x13 矩陣 -->
+                    <!-- Col 1: 手牌輸入區 (大按鍵 / 13x13矩陣 / 隱藏) -->
           <div class="lg:col-span-4 bg-slate-900 p-3 rounded-2xl border border-slate-800 shadow-xl flex flex-col gap-2">
-            <div class="flex justify-between items-center gap-1">
+            <div class="flex flex-wrap justify-between items-center gap-1.5">
               <div class="flex items-center gap-1.5">
                 <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                <h3 class="font-bold text-xs text-slate-200">手牌熱度圖 (點選進暫存)</h3>
+                <h3 id="input-panel-title" class="font-bold text-xs text-slate-200">手牌快速輸入</h3>
+                <span id="matrix-stat-badge" class="text-[10px] font-mono bg-slate-950 px-2 py-0.5 rounded border border-slate-800 text-cyan-400 font-medium">0 手</span>
               </div>
-              <div class="flex items-center gap-1.5">
-                <div id="matrix-stat-badge" class="text-[10px] font-mono bg-slate-950 px-2 py-0.5 rounded border border-slate-800 text-cyan-400 font-medium">0 手</div>
-                <button type="button" id="btn-toggle-matrix-ui" onclick="toggleMatrixUIVisibility()" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-amber-300 text-[10px] font-bold transition cursor-pointer">
-                  🙈 隱藏矩陣
+              <div class="flex items-center gap-1 bg-slate-950 p-0.5 rounded-lg border border-slate-800 text-[10px]">
+                <button type="button" id="btn-mode-keypad" onclick="setHandInputMode('keypad')" class="px-2 py-0.5 rounded bg-blue-600 text-white font-bold transition cursor-pointer">
+                  ⌨️ 大按鍵
+                </button>
+                <button type="button" id="btn-mode-matrix" onclick="setHandInputMode('matrix')" class="px-2 py-0.5 rounded text-slate-400 hover:text-white font-bold transition cursor-pointer">
+                  🔢 矩陣
+                </button>
+                <button type="button" id="btn-toggle-matrix-ui" onclick="setHandInputMode('hidden')" class="px-2 py-0.5 rounded text-amber-300 hover:text-amber-200 font-bold transition cursor-pointer">
+                  🙈 隱藏
                 </button>
               </div>
             </div>
 
-            <div id="matrix-ui-body" class="flex flex-col gap-2">
+            <!-- 模式 A: 手機版友善大按鍵輸入器 (如圖一配置) -->
+            <div id="keypad-ui-body" class="flex flex-col gap-2">
+              <!-- 即時組合預覽條 -->
+              <div class="bg-slate-950 px-3 py-2 rounded-xl border border-slate-800 flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <span class="text-[11px] text-slate-400 font-semibold">點選牌面:</span>
+                  <span id="keypad-preview-text" class="text-lg font-black font-mono tracking-wider text-amber-400 min-w-[56px]">--</span>
+                  <span id="keypad-suit-hint" class="text-[10px] text-slate-500 font-mono">依序點兩張牌</span>
+                </div>
+                <button type="button" onclick="clearKeypadInput()" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-300 rounded-lg text-xs font-bold border border-slate-700 transition cursor-pointer">
+                  ⌫ 清除
+                </button>
+              </div>
+
+              <!-- Row 1: A K Q J -->
+              <div class="grid grid-cols-4 gap-1.5">
+                <button type="button" onclick="pressKeypadRank('A')" data-kp-rank="A" class="kp-rank-btn h-12 sm:h-11 rounded-xl bg-slate-950 hover:bg-slate-800 active:scale-95 border border-slate-700 text-lg font-black font-mono text-white shadow transition cursor-pointer">A</button>
+                <button type="button" onclick="pressKeypadRank('K')" data-kp-rank="K" class="kp-rank-btn h-12 sm:h-11 rounded-xl bg-slate-950 hover:bg-slate-800 active:scale-95 border border-slate-700 text-lg font-black font-mono text-white shadow transition cursor-pointer">K</button>
+                <button type="button" onclick="pressKeypadRank('Q')" data-kp-rank="Q" class="kp-rank-btn h-12 sm:h-11 rounded-xl bg-slate-950 hover:bg-slate-800 active:scale-95 border border-slate-700 text-lg font-black font-mono text-white shadow transition cursor-pointer">Q</button>
+                <button type="button" onclick="pressKeypadRank('J')" data-kp-rank="J" class="kp-rank-btn h-12 sm:h-11 rounded-xl bg-slate-950 hover:bg-slate-800 active:scale-95 border border-slate-700 text-lg font-black font-mono text-white shadow transition cursor-pointer">J</button>
+              </div>
+
+              <!-- Row 2: T 9 8 7 -->
+              <div class="grid grid-cols-4 gap-1.5">
+                <button type="button" onclick="pressKeypadRank('T')" data-kp-rank="T" class="kp-rank-btn h-12 sm:h-11 rounded-xl bg-slate-950 hover:bg-slate-800 active:scale-95 border border-slate-700 text-lg font-black font-mono text-slate-100 shadow transition cursor-pointer">T</button>
+                <button type="button" onclick="pressKeypadRank('9')" data-kp-rank="9" class="kp-rank-btn h-12 sm:h-11 rounded-xl bg-slate-950 hover:bg-slate-800 active:scale-95 border border-slate-700 text-lg font-black font-mono text-slate-100 shadow transition cursor-pointer">9</button>
+                <button type="button" onclick="pressKeypadRank('8')" data-kp-rank="8" class="kp-rank-btn h-12 sm:h-11 rounded-xl bg-slate-950 hover:bg-slate-800 active:scale-95 border border-slate-700 text-lg font-black font-mono text-slate-100 shadow transition cursor-pointer">8</button>
+                <button type="button" onclick="pressKeypadRank('7')" data-kp-rank="7" class="kp-rank-btn h-12 sm:h-11 rounded-xl bg-slate-950 hover:bg-slate-800 active:scale-95 border border-slate-700 text-lg font-black font-mono text-slate-100 shadow transition cursor-pointer">7</button>
+              </div>
+
+              <!-- Row 3: 6 5 4 3 2 -->
+              <div class="grid grid-cols-5 gap-1.5">
+                <button type="button" onclick="pressKeypadRank('6')" data-kp-rank="6" class="kp-rank-btn h-12 sm:h-11 rounded-xl bg-slate-950 hover:bg-slate-800 active:scale-95 border border-slate-700 text-base sm:text-lg font-black font-mono text-slate-200 shadow transition cursor-pointer">6</button>
+                <button type="button" onclick="pressKeypadRank('5')" data-kp-rank="5" class="kp-rank-btn h-12 sm:h-11 rounded-xl bg-slate-950 hover:bg-slate-800 active:scale-95 border border-slate-700 text-base sm:text-lg font-black font-mono text-slate-200 shadow transition cursor-pointer">5</button>
+                <button type="button" onclick="pressKeypadRank('4')" data-kp-rank="4" class="kp-rank-btn h-12 sm:h-11 rounded-xl bg-slate-950 hover:bg-slate-800 active:scale-95 border border-slate-700 text-base sm:text-lg font-black font-mono text-slate-200 shadow transition cursor-pointer">4</button>
+                <button type="button" onclick="pressKeypadRank('3')" data-kp-rank="3" class="kp-rank-btn h-12 sm:h-11 rounded-xl bg-slate-950 hover:bg-slate-800 active:scale-95 border border-slate-700 text-base sm:text-lg font-black font-mono text-slate-200 shadow transition cursor-pointer">3</button>
+                <button type="button" onclick="pressKeypadRank('2')" data-kp-rank="2" class="kp-rank-btn h-12 sm:h-11 rounded-xl bg-slate-950 hover:bg-slate-800 active:scale-95 border border-slate-700 text-base sm:text-lg font-black font-mono text-slate-200 shadow transition cursor-pointer">2</button>
+              </div>
+
+              <!-- Row 4: 大 Enter 鍵 (左側 3/4) + 同花 s / 雜色 o (右側 1/4 上下排列) -->
+              <div class="grid grid-cols-4 gap-1.5 items-stretch">
+                <button type="button" onclick="confirmKeypadEnter()" class="col-span-3 h-16 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 active:scale-[0.98] text-white font-black text-lg tracking-widest shadow-lg shadow-emerald-950/50 border border-emerald-400/50 flex items-center justify-center gap-2 transition cursor-pointer">
+                  <span>Enter</span>
+                  <span class="text-xs font-normal opacity-90">(帶入)</span>
+                </button>
+                <div class="col-span-1 flex flex-col gap-1.5">
+                  <button type="button" id="btn-kp-suited" onclick="pressKeypadSuit('s')" class="flex-1 rounded-lg bg-slate-950 hover:bg-slate-800 active:scale-95 border border-slate-700 font-mono font-black text-sm text-pink-300 transition cursor-pointer">
+                    s <span class="text-[10px] font-sans font-normal">同花</span>
+                  </button>
+                  <button type="button" id="btn-kp-offsuit" onclick="pressKeypadSuit('o')" class="flex-1 rounded-lg bg-slate-950 hover:bg-slate-800 active:scale-95 border border-slate-700 font-mono font-black text-sm text-cyan-300 transition cursor-pointer">
+                    o <span class="text-[10px] font-sans font-normal">雜色</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- 模式 B: 經典 13x13 手牌熱度圖 -->
+            <div id="matrix-ui-body" class="hidden flex flex-col gap-2">
               <div class="bg-slate-950 p-1.5 rounded-xl border border-slate-800 flex items-center justify-between text-[10px]">
                 <div class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded bg-slate-700"></span><span class="text-slate-300">未入池</span></div>
                 <div class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded bg-blue-700"></span><span class="text-cyan-300">掉碼</span></div>
@@ -400,8 +474,9 @@
               <div id="poker-matrix" class="grid-matrix bg-slate-950 p-1 rounded-xl border border-slate-800"></div>
             </div>
 
+            <!-- 模式 C: 隱藏 UI 橫幅 -->
             <div id="matrix-hidden-banner" class="hidden bg-slate-950/90 border border-dashed border-slate-700 rounded-xl p-6 text-center text-xs text-slate-400">
-              矩陣 UI 已隱藏。可直接使用中間「手動」輸入底牌、語音辨識或右側流水帳進行打點。
+              輸入面板已隱藏（符合牌桌規範）。可直接使用中間「手動」輸入底牌、語音辨識或右側流水帳進行打點。
             </div>
           </div>
 
