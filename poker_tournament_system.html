@@ -382,16 +382,27 @@
                 <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
                 <h3 class="font-bold text-xs text-slate-200">手牌熱度圖 (點選進暫存)</h3>
               </div>
-              <div id="matrix-stat-badge" class="text-[10px] font-mono bg-slate-950 px-2 py-0.5 rounded border border-slate-800 text-cyan-400 font-medium">0 手</div>
+              <div class="flex items-center gap-1.5">
+                <div id="matrix-stat-badge" class="text-[10px] font-mono bg-slate-950 px-2 py-0.5 rounded border border-slate-800 text-cyan-400 font-medium">0 手</div>
+                <button type="button" id="btn-toggle-matrix-ui" onclick="toggleMatrixUIVisibility()" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-amber-300 text-[10px] font-bold transition cursor-pointer">
+                  🙈 隱藏矩陣
+                </button>
+              </div>
             </div>
 
-            <div class="bg-slate-950 p-1.5 rounded-xl border border-slate-800 flex items-center justify-between text-[10px]">
-              <div class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded bg-slate-700"></span><span class="text-slate-300">未入池</span></div>
-              <div class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded bg-blue-700"></span><span class="text-cyan-300">掉碼</span></div>
-              <div class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded bg-rose-700"></span><span class="text-rose-300">收碼</span></div>
+            <div id="matrix-ui-body" class="flex flex-col gap-2">
+              <div class="bg-slate-950 p-1.5 rounded-xl border border-slate-800 flex items-center justify-between text-[10px]">
+                <div class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded bg-slate-700"></span><span class="text-slate-300">未入池</span></div>
+                <div class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded bg-blue-700"></span><span class="text-cyan-300">掉碼</span></div>
+                <div class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded bg-rose-700"></span><span class="text-rose-300">收碼</span></div>
+              </div>
+
+              <div id="poker-matrix" class="grid-matrix bg-slate-950 p-1 rounded-xl border border-slate-800"></div>
             </div>
 
-            <div id="poker-matrix" class="grid-matrix bg-slate-950 p-1 rounded-xl border border-slate-800"></div>
+            <div id="matrix-hidden-banner" class="hidden bg-slate-950/90 border border-dashed border-slate-700 rounded-xl p-6 text-center text-xs text-slate-400">
+              矩陣 UI 已隱藏。可直接使用中間「手動」輸入底牌、語音辨識或右側流水帳進行打點。
+            </div>
           </div>
 
           <!-- Col 2: 暫存卡片與打點 -->
@@ -421,8 +432,6 @@
                   <button onclick="setManualStagedHand()" class="px-2 py-1 bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/40 rounded text-xs font-bold">填入</button>
                 </div>
               </div>
-
-              <div id="staged-time-badge" class="text-[10px] text-slate-500 font-mono -mt-1">尚未選取手牌</div>
 
               <div class="bg-slate-950 p-2 rounded-xl border border-slate-800 flex flex-col gap-1.5">
                 <div class="flex justify-between items-center text-[11px]">
@@ -981,10 +990,6 @@
         </label>
       </div>
 
-      <div class="flex flex-col gap-1">
-        <label class="font-semibold text-slate-300 text-[11px]">使用者名稱 (選填，用於首頁問候)</label>
-        <input type="text" id="cfg-user-name" maxlength="20" placeholder="不填則使用通用問候" class="w-full bg-slate-950 border border-slate-700 rounded p-2 text-slate-200 font-semibold focus:outline-none focus:border-cyan-500">
-      </div>
       <div class="flex flex-col gap-1">
         <label class="font-semibold text-slate-300 text-[11px]">Firebase Config (JSON)</label>
         <textarea id="cfg-firebase-json" rows="4" class="w-full bg-slate-950 border border-slate-700 rounded p-2 font-mono text-[10px] text-cyan-300 focus:outline-none"></textarea>
