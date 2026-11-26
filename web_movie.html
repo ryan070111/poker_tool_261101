@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>短劇連續播放器 (含觀看紀錄)</title>
+  <style>
+    :root {
+      --bg-dark: #121212;
+      --card-bg: #1e1e1e;
+      --accent: #e50914;
+      --accent-hover: #f40612;
+      --text-main: #f5f5f5;
+      --text-muted: #aaaaaa;
+      --border-color: #2e2e2e;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg-dark);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1000px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* 頂部設定區塊 */
+    .card {
+      background: var(--card-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 16px;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.4);
+    }
+
+    .input-group {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .input-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    input[type="text"] {
+      flex: 1;
+      min-width: 260px;
+      padding: 10px 14px;
+      background: #2a2a2a;
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      color: #fff;
+      font-size: 14px;
+      outline: none;
+    }
+
+    input[type="text"]:focus {
+      border-color: var(--accent);
+    }
+
+    .num-input-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 14px;
+      color: var(--text-muted);
+    }
+
+    input[type="number"] {
+      width: 65px;
+      padding: 8px;
+      background: #2a2a2a;
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      color: #fff;
+      text-align: center;
+    }
+
+    button.btn-primary {
+      padding: 10px 18px;
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      font-weight: bold;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    button.btn-primary:hover {
+      background: var(--accent-hover);
+    }
+
+    /* 歷史劇集標籤列 */
+    .history-section {
+      margin-top: 10px;
+      border-top: 1px dashed var(--border-color);
+      padding-top: 10px;
+    }
+
+    .history-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .history-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      max-height: 120px;
+      overflow-y: auto;
+    }
+
+    .history-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: #272727;
+      border: 1px solid #3a3a3a;
+      border-radius: 20px;
+      padding: 4px 10px;
+      font-size: 13px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .history-item:hover {
+      border-color: var(--accent);
+      background: #333;
+    }
+
+    .history-item.active {
+      border-color: var(--accent);
+      background: rgba(229, 9, 20, 0.2);
+      color: #fff;
+    }
+
+    .history-item .del-btn {
+      color: #888;
+      font-size: 14px;
+      padding: 0 2px;
+      border-radius: 50%;
+    }
+
+    .history-item .del-btn:hover {
+      color: #ff4d4f;
+    }
+
+    /* 播放主體區域 */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+    }
+
+    @media (min-width: 820px) {
+      .main-grid {
+        grid-template-columns: 2fr 1fr;
+      }
+    }
+
+    .video-box {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    video {
+      width: 100%;
+      background: #000;
+      border-radius: 10px;
+      max-height: 65vh;
+    }
+
+    .video-info {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 14px;
+      padding: 0 4px;
+    }
+
+    .play-controls {
+      display: flex;
+      gap: 8px;
+    }
+
+    .ctrl-btn {
+      padding: 6px 12px;
+      background: #2a2a2a;
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      color: #fff;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .ctrl-btn:hover {
+      background: #3a3a3a;
+    }
+
+    /* 右側集數清單 */
+    .playlist-card {
+      display: flex;
+      flex-direction: column;
+      height: 480px;
+    }
+
+    .playlist-title {
+      font-size: 15px;
+      font-weight: bold;
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .ep-grid {
+      flex: 1;
+      overflow-y: auto;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(50px, 1fr));
+      gap: 6px;
+      align-content: start;
+      padding-right: 4px;
+    }
+
+    .ep-btn {
+      padding: 8px 0;
+      background: #262626;
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      color: #ccc;
+      font-size: 13px;
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.15s;
+    }
+
+    .ep-btn:hover {
+      background: #333;
+      color: #fff;
+    }
+
+    .ep-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+      font-weight: bold;
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <!-- 頂部控制器 -->
+  <div class="card">
+    <div class="input-group">
+      <div class="input-row">
+        <input 
+          type="text" 
+          id="urlInput" 
+          placeholder="輸入任意一集網址，如 https://.../ep016.mp4" 
+          value="https://drama.foxdramas.com/hongguo_tc/7678995911824903193/ep016.mp4"
+        >
+        <div class="num-input-wrap">
+          <span>共</span>
+          <input type="number" id="totalEpInput" value="60" min="1" max="500">
+          <span>集</span>
+        </div>
+        <button class="btn-primary" id="loadBtn">解析並播放</button>
+      </div>
+
+      <!-- 劇集觀看紀錄 -->
+      <div class="history-section">
+        <div class="history-header">
+          <span>已看過的短劇歷史（自動儲存並記錄進度）</span>
+          <span style="font-size: 12px; cursor: pointer; color: #888;" id="clearAllHistory">清空紀錄</span>
+        </div>
+        <div class="history-list" id="historyList">
+          <!-- 動態插入歷史項目 -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 播放核心區域 -->
+  <div class="main-grid">
+    <div class="video-box">
+      <video id="player" controls autoplay></video>
+      <div class="video-info">
+        <div id="statusLabel">載入中...</div>
+        <div class="play-controls">
+          <button class="ctrl-btn" id="prevBtn">上一集</button>
+          <button class="ctrl-btn" id="nextBtn">下一集</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 集數列表 -->
+    <div class="card playlist-card">
+      <div class="playlist-title">
+        <span>選集清單</span>
+        <span id="rangeLabel" style="font-size: 13px; color: var(--text-muted);">1 ~ 60</span>
+      </div>
+      <div class="ep-grid" id="epGrid"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const STORAGE_KEY = "DRAMA_HISTORY_LIST_V1";
+
+  // 狀態管理
+  let parsedPattern = null; 
+  let currentEpisode = 1;
+  let totalEpisodes = 60;
+  let dramaHistory = [];
+
+  // DOM 元素
+  const urlInput = document.getElementById("urlInput");
+  const totalEpInput = document.getElementById("totalEpInput");
+  const loadBtn = document.getElementById("loadBtn");
+  const player = document.getElementById("player");
+  const statusLabel = document.getElementById("statusLabel");
+  const epGrid = document.getElementById("epGrid");
+  const rangeLabel = document.getElementById("rangeLabel");
+  const historyList = document.getElementById("historyList");
+  const clearAllHistory = document.getElementById("clearAllHistory");
+  const prevBtn = document.getElementById("prevBtn");
+  const nextBtn = document.getElementById("nextBtn");
+
+  // 讀取歷史
+  function loadHistoryFromStorage() {
+    try {
+      const data = localStorage.getItem(STORAGE_KEY);
+      dramaHistory = data ? JSON.parse(data) : [];
+    } catch (e) {
+      dramaHistory = [];
+    }
+  }
+
+  // 儲存歷史
+  function saveHistoryToStorage() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(dramaHistory));
+  }
+
+  // 取得劇集識別 ID（例如 URL 裡的路徑或雜湊值）
+  function extractDramaId(pattern) {
+    const fullPrefix = pattern.prefix;
+    const parts = fullPrefix.split('/').filter(Boolean);
+    // 取最後一個非數字前綴作為識別碼，若有數字路徑則使用之
+    return parts[parts.length - 1] || "Drama_" + fullPrefix.slice(-12);
+  }
+
+  // 解析網址結構
+  function parseUrl(rawUrl) {
+    // 匹配最後出現的數字部分（例如 ep016.mp4 或 16.mp4）
+    const match = rawUrl.match(/^(.*?)(\d+)(\.[a-zA-Z0-9]+(?:\?.*)?)$/);
+    if (!match) return null;
+
+    const prefix = match[1];
+    const numStr = match[2];
+    const suffix = match[3];
+    const padLength = numStr.length;
+    const initialEp = parseInt(numStr, 10);
+
+    return {
+      prefix,
+      suffix,
+      padLength,
+      initialEp,
+      sampleUrl: rawUrl
+    };
+  }
+
+  // 產生指定集數的完整網址
+  function getEpisodeUrl(ep) {
+    if (!parsedPattern) return "";
+    const epStr = String(ep).padStart(parsedPattern.padLength, "0");
+    return `${parsedPattern.prefix}${epStr}${parsedPattern.suffix}`;
+  }
+
+  // 渲染歷史清單
+  function renderHistory() {
+    historyList.innerHTML = "";
+    if (dramaHistory.length === 0) {
+      historyList.innerHTML = `<span style="font-size: 12px; color: #666;">暫無觀看紀錄</span>`;
+      return;
+    }
+
+    dramaHistory.forEach((item, index) => {
+      const el = document.createElement("div");
+      el.className = "history-item";
+      
+      const isCurrent = parsedPattern && extractDramaId(parsedPattern) === item.id;
+      if (isCurrent) el.classList.add("active");
+
+      el.innerHTML = `
+        <span>🎬 ${item.title} (第 ${item.lastEp} / ${item.totalEp} 集)</span>
+        <span class="del-btn" title="刪除此紀錄">&times;</span>
+      `;
+
+      // 點擊載入該劇
+      el.addEventListener("click", (e) => {
+        if (e.target.classList.contains("del-btn")) return;
+        switchDrama(item);
+      });
+
+      // 刪除按鈕
+      el.querySelector(".del-btn").addEventListener("click", (e) => {
+        e.stopPropagation();
+        dramaHistory.splice(index, 1);
+        saveHistoryToStorage();
+        renderHistory();
+      });
+
+      historyList.appendChild(el);
+    });
+  }
+
+  // 切換/讀取某部歷史劇
+  function switchDrama(item) {
+    urlInput.value = item.sampleUrl;
+    totalEpInput.value = item.totalEp;
+    initAndPlay(item.lastEp);
+  }
+
+  // 記錄/更新當前觀看進度至歷史
+  function recordCurrentProgress() {
+    if (!parsedPattern) return;
+    const dramaId = extractDramaId(parsedPattern);
+    
+    const existingIndex = dramaHistory.findIndex(h => h.id === dramaId);
+    const dramaData = {
+      id: dramaId,
+      title: dramaId,
+      sampleUrl: getEpisodeUrl(currentEpisode),
+      prefix: parsedPattern.prefix,
+      suffix: parsedPattern.suffix,
+      padLength: parsedPattern.padLength,
+      lastEp: currentEpisode,
+      totalEp: totalEpisodes,
+      updateTime: Date.now()
+    };
+
+    if (existingIndex >= 0) {
+      // 移到最前面（最近看過）
+      dramaHistory.splice(existingIndex, 1);
+    }
+    dramaHistory.unshift(dramaData);
+
+    // 最多保留 20 筆
+    if (dramaHistory.length > 20) dramaHistory.pop();
+
+    saveHistoryToStorage();
+    renderHistory();
+  }
+
+  // 渲染右側集數按鈕
+  function renderEpisodeGrid() {
+    epGrid.innerHTML = "";
+    rangeLabel.textContent = `1 ~ ${totalEpisodes}`;
+
+    for (let i = 1; i <= totalEpisodes; i++) {
+      const btn = document.createElement("button");
+      btn.className = `ep-btn ${i === currentEpisode ? 'active' : ''}`;
+      btn.textContent = i;
+      btn.addEventListener("click", () => playEpisode(i));
+      epGrid.appendChild(btn);
+    }
+  }
+
+  // 播放特定集數
+  function playEpisode(ep) {
+    if (ep < 1 || ep > totalEpisodes) return;
+    currentEpisode = ep;
+
+    const url = getEpisodeUrl(ep);
+    player.src = url;
+    player.play().catch(() => {
+      statusLabel.textContent = `第 ${currentEpisode} 集已載入（請點擊播放）`;
+    });
+
+    statusLabel.textContent = `正在播放：第 ${currentEpisode} / ${totalEpisodes} 集`;
+
+    // 更新網格的高亮狀態
+    document.querySelectorAll(".ep-btn").forEach((btn, idx) => {
+      btn.classList.toggle("active", (idx + 1) === currentEpisode);
+    });
+
+    // 儲存進度
+    recordCurrentProgress();
+  }
+
+  // 初始化並開始
+  function initAndPlay(targetEp = null) {
+    const rawUrl = urlInput.value.trim();
+    const pattern = parseUrl(rawUrl);
+
+    if (!pattern) {
+      alert("無法辨識網址格式！請確認網址結尾包含集數數字（例如 ep016.mp4）。");
+      return;
+    }
+
+    parsedPattern = pattern;
+    totalEpisodes = parseInt(totalEpInput.value, 10) || 60;
+    
+    // 如果有指定集數就播指定的，否則播網址原本抓到的集數
+    const startEp = targetEp !== null ? targetEp : pattern.initialEp;
+    renderEpisodeGrid();
+    playEpisode(startEp);
+  }
+
+  // 事件綁定
+  loadBtn.addEventListener("click", () => initAndPlay());
+
+  // 連續自動播放核心：監聽播放結束
+  player.addEventListener("ended", () => {
+    if (currentEpisode < totalEpisodes) {
+      playEpisode(currentEpisode + 1);
+    } else {
+      statusLabel.textContent = `已全劇播畢（共 ${totalEpisodes} 集）`;
+    }
+  });
+
+  player.addEventListener("error", () => {
+    statusLabel.textContent = `第 ${currentEpisode} 集加載失敗，請檢查網址或權限。`;
+  });
+
+  prevBtn.addEventListener("click", () => playEpisode(currentEpisode - 1));
+  nextBtn.addEventListener("click", () => playEpisode(currentEpisode + 1));
+
+  clearAllHistory.addEventListener("click", () => {
+    if (confirm("確定要清空所有劇集觀看紀錄嗎？")) {
+      dramaHistory = [];
+      saveHistoryToStorage();
+      renderHistory();
+    }
+  });
+
+  // 初始啟動
+  loadHistoryFromStorage();
+  renderHistory();
+  initAndPlay();
+</script>
+
+</body>
+</html>
