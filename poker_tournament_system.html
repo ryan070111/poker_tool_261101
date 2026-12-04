@@ -555,27 +555,75 @@
                 </div>
               </div>
 
-              <!-- 大盲、小盲(彈性)與碼量輸入 -->
+              <!-- 大盲、小盲(彈性)、前注(Ante)與碼量輸入 -->
               <div class="grid grid-cols-12 gap-1.5 text-xs">
                 <div class="col-span-3">
                   <label class="block text-slate-400 font-semibold mb-0.5 text-[10px]">大盲 (BB)</label>
                   <input type="number" id="staged-bb-value" step="100" min="0" oninput="onStagedBBChanged(this.value)" placeholder="BB" class="w-full bg-slate-950 border border-slate-700 rounded p-1.5 font-mono text-emerald-400 font-bold focus:outline-none">
                 </div>
-                <div class="col-span-3">
-                  <label class="block text-slate-400 font-semibold mb-0.5 text-[10px]" title="若特殊盲級如 1000/1500 可自訂">小盲 (選填)</label>
-                  <input type="number" id="staged-sb-value" step="50" min="0" oninput="calculateAutoBlindDeduction()" placeholder="自動0.5" class="w-full bg-slate-950 border border-slate-700 rounded p-1.5 font-mono text-slate-300 focus:outline-none">
+                <div class="col-span-2">
+                  <label class="block text-slate-400 font-semibold mb-0.5 text-[10px]" title="1500/2500預設1000，其餘預設0.5BB">小盲</label>
+                  <input type="number" id="staged-sb-value" step="100" min="0" oninput="calculateAutoBlindDeduction()" placeholder="自動" class="w-full bg-slate-950 border border-slate-700 rounded p-1.5 font-mono text-slate-300 focus:outline-none">
+                </div>
+                <div class="col-span-2">
+                  <label class="block text-slate-400 font-semibold mb-0.5 text-[10px]" title="收盲注時可一併計入的前注">Ante</label>
+                  <input type="number" id="staged-ante-value" step="100" min="0" placeholder="0" class="w-full bg-slate-950 border border-slate-700 rounded p-1.5 font-mono text-cyan-300 focus:outline-none">
                 </div>
                 <div class="col-span-3">
                   <label class="block text-slate-300 font-semibold mb-0.5 text-[10px]">此手後碼量</label>
                   <input type="number" id="staged-resulting-stack" step="100" min="0" oninput="onResultingStackInputChanged(this.value)" placeholder="剩餘(可0)" class="w-full bg-slate-950 border border-slate-700 rounded p-1.5 font-mono text-amber-300 font-bold focus:outline-none">
                 </div>
-                <div class="col-span-3">
-                  <label class="block text-slate-300 font-semibold mb-0.5 text-[10px]">損益結果</label>
+                <div class="col-span-2">
+                  <label class="block text-slate-300 font-semibold mb-0.5 text-[10px]">結果</label>
                   <select id="staged-outcome" onchange="onStagedOutcomeChanged(this.value)" class="w-full bg-slate-950 border border-slate-700 rounded p-1.5 text-[11px] text-slate-200 font-semibold">
-                    <option value="fold" selected>⚪ 棄牌 (灰)</option>
-                    <option value="loss">📉 掉碼 (藍)</option>
-                    <option value="win">📈 收碼 (紅)</option>
+                    <option value="fold" selected>⚪ 棄</option>
+                    <option value="loss">📉 掉</option>
+                    <option value="win">📈 收</option>
                   </select>
+                </div>
+              </div>
+
+              <!-- 此手後碼量快捷列：直接收盲注 + 可收納翻/轉/河下注尺寸試算 -->
+              <div class="flex flex-wrap items-center justify-between gap-1.5 bg-slate-950/80 border border-slate-800/90 rounded-xl px-2 py-1.5 text-[11px]">
+                <button type="button" onclick="collectBlindsAndAnteToStack()" class="px-2.5 py-1 bg-rose-950/90 hover:bg-rose-900 border border-rose-500/50 text-rose-200 rounded-lg font-bold active:scale-95 transition cursor-pointer flex items-center gap-1">
+                  <span>🪙</span> 直接收盲注 (SB+BB+Ante)
+                </button>
+                <button type="button" onclick="toggleStreetSizingDrawer()" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-cyan-300 rounded-lg font-bold transition cursor-pointer flex items-center gap-1">
+                  <span>📐</span> 街口下注試算 <span id="sizing-drawer-arrow">▾</span>
+                </button>
+              </div>
+
+              <!-- 可收納的翻牌/轉牌/河牌下注尺寸與收/掉碼試算區 -->
+              <div id="street-sizing-drawer" class="hidden bg-slate-950 border border-cyan-800/50 rounded-xl p-2.5 flex flex-col gap-2 text-[11px]">
+                <div class="flex justify-between items-center">
+                  <span class="font-bold text-cyan-300">翻牌 / 轉牌 / 河牌 下注尺寸試算</span>
+                  <span id="sizing-calc-preview" class="font-mono text-[10px] text-slate-400">小計: 0</span>
+                </div>
+                <div class="grid grid-cols-3 gap-1.5">
+                  <div>
+                    <label class="text-[10px] text-slate-400 block mb-0.5">Flop 下注</label>
+                    <input type="number" id="sizing-flop" step="100" min="0" oninput="previewStreetSizing()" placeholder="0" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 font-mono text-amber-300">
+                  </div>
+                  <div>
+                    <label class="text-[10px] text-slate-400 block mb-0.5">Turn 下注</label>
+                    <input type="number" id="sizing-turn" step="100" min="0" oninput="previewStreetSizing()" placeholder="0" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 font-mono text-amber-300">
+                  </div>
+                  <div>
+                    <label class="text-[10px] text-slate-400 block mb-0.5">River 下注</label>
+                    <input type="number" id="sizing-river" step="100" min="0" oninput="previewStreetSizing()" placeholder="0" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 font-mono text-amber-300">
+                  </div>
+                </div>
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-800/80">
+                  <div class="flex items-center gap-2">
+                    <label class="flex items-center gap-1.5 cursor-pointer select-none font-bold text-emerald-300">
+                      <input type="checkbox" id="chk-sizing-won-pot" onchange="previewStreetSizing()" class="w-3.5 h-3.5 accent-emerald-500 rounded cursor-pointer">
+                      <span>收池 (贏得底池)</span>
+                    </label>
+                    <input type="number" id="sizing-pot-gain" step="100" min="0" oninput="previewStreetSizing()" placeholder="收池額外碼量(選填)" class="w-32 bg-slate-900 border border-slate-700 rounded px-2 py-0.5 font-mono text-rose-300 text-[10px]">
+                  </div>
+                  <button type="button" onclick="applyStreetSizingToResultingStack()" class="px-3 py-1 bg-cyan-600 hover:bg-cyan-500 text-slate-950 font-black rounded-lg text-xs active:scale-95 transition cursor-pointer">
+                    🧮 試算並套用
+                  </button>
                 </div>
               </div>
 
@@ -608,12 +656,16 @@
             <!-- 盲碼打點、人數更新與自由備忘 -->
             <div class="bg-slate-900 p-3 rounded-2xl border border-slate-800 shadow-xl flex flex-col gap-2.5">
               <div class="grid grid-cols-12 gap-1.5 items-center">
-                <div class="col-span-4">
-                  <label class="text-[10px] text-slate-400 mb-0.5 block">目前大盲 (BB)</label>
-                  <input type="number" id="quick-bb-input" step="100" min="0" placeholder="如 1000" class="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-xs text-emerald-300 font-mono font-bold focus:outline-none">
+                <div class="col-span-3">
+                  <label class="text-[10px] text-slate-400 mb-0.5 block">大盲 (BB)</label>
+                  <input type="number" id="quick-bb-input" step="100" min="0" oninput="onQuickBBChanged(this.value)" placeholder="1000" class="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-xs text-emerald-300 font-mono font-bold focus:outline-none">
                 </div>
-                <div class="col-span-5">
-                  <label class="text-[10px] text-slate-400 mb-0.5 block">目前碼量 (Stack)</label>
+                <div class="col-span-2">
+                  <label class="text-[10px] text-slate-400 mb-0.5 block">小盲</label>
+                  <input type="number" id="quick-sb-input" step="100" min="0" placeholder="自動" class="w-full bg-slate-950 border border-slate-700 rounded px-1.5 py-1 text-xs text-cyan-300 font-mono font-bold focus:outline-none">
+                </div>
+                <div class="col-span-4">
+                  <label class="text-[10px] text-slate-400 mb-0.5 block">目前碼量</label>
                   <input type="number" id="quick-stack-input" step="100" min="0" placeholder="如 35000" class="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-xs text-amber-300 font-mono font-bold focus:outline-none">
                 </div>
                 <div class="col-span-3 pt-3">
@@ -640,6 +692,52 @@
                 <button onclick="submitQuickFreeNote()" class="px-3 py-1 bg-purple-600 hover:bg-purple-500 text-white font-bold rounded text-xs transition whitespace-nowrap">
                   記下文字
                 </button>
+              </div>
+            </div>
+
+            <!-- 關鍵手牌筆記本 (可展開/收合，先記下注與公共牌，後續可補後手籌碼) -->
+            <div class="bg-slate-900 p-3 rounded-2xl border border-indigo-500/40 shadow-xl flex flex-col gap-2 text-xs">
+              <div class="flex justify-between items-center">
+                <button type="button" onclick="toggleKeyHandNotebook()" class="font-bold text-indigo-300 hover:text-indigo-200 flex items-center gap-1.5 cursor-pointer">
+                  <span>📓</span> 關鍵手牌筆記本 (<span id="key-hand-count">0</span>) <span id="kh-drawer-arrow" class="text-slate-400">▾</span>
+                </button>
+                <span class="text-[10px] text-slate-400">可先記公共牌與下注，稍後補後手</span>
+              </div>
+
+              <div id="key-hand-notebook-body" class="hidden flex-col gap-2 pt-1 border-t border-slate-800/80">
+                <div class="grid grid-cols-3 gap-1.5">
+                  <div>
+                    <label class="text-[10px] text-slate-400 block mb-0.5">底牌</label>
+                    <input type="text" id="kh-hand" placeholder="如 AKs / 99" class="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 font-mono text-amber-300 font-bold uppercase">
+                  </div>
+                  <div>
+                    <label class="text-[10px] text-slate-400 block mb-0.5">位置</label>
+                    <input type="text" id="kh-pos" placeholder="如 BTN / BB" class="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 font-mono text-cyan-300 uppercase">
+                  </div>
+                  <div>
+                    <label class="text-[10px] text-slate-400 block mb-0.5">後手籌碼 (可後補)</label>
+                    <input type="number" id="kh-remaining-stack" step="100" min="0" placeholder="稍後補填" class="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 font-mono text-emerald-300">
+                  </div>
+                </div>
+                <div>
+                  <label class="text-[10px] text-slate-400 block mb-0.5">公共牌 (Board)</label>
+                  <input type="text" id="kh-board" placeholder="如: Flop As Kd 7c / Turn 2h / River 9s" class="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 font-mono text-purple-200">
+                </div>
+                <div>
+                  <label class="text-[10px] text-slate-400 block mb-0.5">各街行動與下注尺寸</label>
+                  <textarea id="kh-action-sizing" rows="2" placeholder="如: PF open 2.2BB, F c-bet 1/3, T 2/3, R jam..." class="w-full bg-slate-950 border border-slate-700 rounded p-1.5 text-slate-200"></textarea>
+                </div>
+                <div class="flex items-center justify-between gap-2">
+                  <input type="text" id="kh-notes" placeholder="對手讀牌 / 關鍵決策補充..." class="flex-1 bg-slate-950 border border-slate-700 rounded px-2 py-1 text-slate-200">
+                  <button type="button" onclick="clearKeyHandForm()" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg font-bold cursor-pointer">清空</button>
+                  <button type="button" onclick="saveKeyHandEntry()" class="px-3 py-1 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-lg active:scale-95 transition cursor-pointer">
+                    💾 存手牌
+                  </button>
+                </div>
+
+                <div id="key-hand-list" class="max-h-40 overflow-y-auto space-y-1.5 pt-1 border-t border-slate-800/80 font-mono text-[11px]">
+                  <div class="text-slate-600 italic text-center py-2">尚無關鍵手牌筆記</div>
+                </div>
               </div>
             </div>
           </div>

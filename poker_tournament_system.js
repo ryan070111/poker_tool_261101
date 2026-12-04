@@ -382,32 +382,11 @@
       });
     }
 
-    // 將 Date 或 ISO 字串轉為「本地時區」的 datetime-local 格式 "YYYY-MM-DDTHH:MM"
-    // 注意：傳入空值時回傳當下時間；若要顯示空值請先自行判斷
-    function toLocalDateTimeInputValue(dateOrIso) {
-      const d = dateOrIso ? new Date(dateOrIso) : new Date();
-      if (isNaN(d.getTime())) return '';
-      const local = new Date(d.getTime() - d.getTimezoneOffset() * 60000);
-      return local.toISOString().slice(0, 16);
-    }
-
-    // 顯示用：本地時區 "YYYY-MM-DD HH:MM"，無值回傳 '--'
-    function formatLocalDateTime(iso) {
-      if (!iso) return '--';
-      const v = toLocalDateTimeInputValue(iso);
-      return v ? v.replace('T', ' ') : '--';
-    }
-
-    // 顯示用：本地時區日期 "YYYY-MM-DD"，無值回傳 fallback
-    function formatLocalDate(iso, fallback = '--') {
-      if (!iso) return fallback;
-      const v = toLocalDateTimeInputValue(iso);
-      return v ? v.slice(0, 10) : fallback;
-    }
-
     function initDefaultDateTime() {
       try {
-        const str = toLocalDateTimeInputValue(new Date());
+        const now = new Date();
+        now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+        const str = now.toISOString().slice(0, 16);
         const timeInput = document.getElementById('init-start-time');
         if (timeInput) timeInput.value = str;
 
@@ -530,7 +509,7 @@
           html += `<div class="bg-slate-950 p-2.5 rounded-xl border border-slate-800 flex justify-between items-center">
             <div>
               <span class="font-bold text-white">${escapeHTML(t.name)}</span>
-              <span class="text-[10px] text-slate-500 ml-1.5">(${formatLocalDate(t.startTime, t.date || '--')})</span>
+              <span class="text-[10px] text-slate-500 ml-1.5">(${t.startTime ? t.startTime.slice(0, 10) : t.date || '--'})</span>
             </div>
             <span class="font-bold ${color}">${net >= 0 ? '+' : ''}${net.toLocaleString()} NTD</span>
           </div>`;
@@ -748,14 +727,112 @@
       }
     }
 
+    function syncAutoSmallBlindByBB(bbVal, sbInputId) {
+      const sbEl = document.getElementById(sbInputId);
+      if (!sbEl) return;
+      if (bbVal === 1500 || bbVal === 2500) {
+        sbEl.value = 1000;
+      } else if (!isNaN(bbVal) && bbVal > 0) {
+        sbEl.value = '';
+      }
+    }
+
     function onStagedBBChanged(val) {
       const num = parseFloat(val);
-      if (activeTourney && !isNaN(num) && num >= 0) {
-        activeTourney.currentBB = num;
-        const qbb = document.getElementById('quick-bb-input');
-        if (qbb) qbb.value = num;
+      if (!isNaN(num) && num >= 0) {
+        syncAutoSmallBlindByBB(num, 'staged-sb-value');
+        if (activeTourney) {
+          activeTourney.currentBB = num;
+          const qbb = document.getElementById('quick-bb-input');
+          if (qbb) qbb.value = num;
+          syncAutoSmallBlindByBB(num, 'quick-sb-input');
+        }
       }
       calculateAutoBlindDeduction();
+    }
+
+    function onQuickBBChanged(val) {
+      const num = parseFloat(val);
+      if (!isNaN(num) && num >= 0) {
+        syncAutoSmallBlindByBB(num, 'quick-sb-input');
+        syncAutoSmallBlindByBB(num, 'staged-sb-value');
+        const sbb = document.getElementById('staged-bb-value');
+        if (sbb) sbb.value = num;
+      }
+    }
+
+    function collectBlindsAndAnteToStack() {
+      if (!activeTourney) { showToast('請先建立賽事！', 'warn'); return; }
+      const curBB = parseFloat(document.getElementById('staged-bb-value')?.value) || activeTourney.currentBB || 0;
+      const sbRaw = parseFloat(document.getElementById('staged-sb-value')?.value);
+      const sbVal = (!isNaN(sbRaw) && sbRaw > 0) ? sbRaw : (curBB * 0.5);
+      const anteVal = parseFloat(document.getElementById('staged-ante-value')?.value) || 0;
+      const collected = sbVal + curBB + anteVal;
+
+      const baseStack = activeTourney.currentStack || 0;
+      const newStack = baseStack + collected;
+      const stkInput = document.getElementById('staged-resulting-stack');
+      if (stkInput) stkInput.value = newStack;
+
+      const outcomeSelect = document.getElementById('staged-outcome');
+      if (outcomeSelect && collected > 0) outcomeSelect.value = 'win';
+      const vpipChk = document.getElementById('staged-vpip');
+      if (vpipChk && collected > 0) vpipChk.checked = true;
+
+      showToast(`已收盲注+前注 +${collected.toLocaleString()} (SB:${sbVal} + BB:${curBB} + Ante:${anteVal})，此手後碼量更新為 ${newStack.toLocaleString()}`, 'success');
+    }
+
+    function toggleStreetSizingDrawer() {
+      const drawer = document.getElementById('street-sizing-drawer');
+      const arrow = document.getElementById('sizing-drawer-arrow');
+      if (!drawer) return;
+      const isHidden = drawer.classList.contains('hidden');
+      drawer.classList.toggle('hidden', !isHidden);
+      if (arrow) arrow.textContent = isHidden ? '▴' : '▾';
+      previewStreetSizing();
+    }
+
+    function previewStreetSizing() {
+      const f = parseFloat(document.getElementById('sizing-flop')?.value) || 0;
+      const t = parseFloat(document.getElementById('sizing-turn')?.value) || 0;
+      const r = parseFloat(document.getElementById('sizing-river')?.value) || 0;
+      const extra = parseFloat(document.getElementById('sizing-pot-gain')?.value) || 0;
+      const wonPot = document.getElementById('chk-sizing-won-pot')?.checked || false;
+      const betSum = f + t + r;
+      const previewEl = document.getElementById('sizing-calc-preview');
+      if (!previewEl) return;
+      if (wonPot) {
+        previewEl.textContent = `下注:${betSum.toLocaleString()} | 收池+${(betSum + extra).toLocaleString()}`;
+      } else {
+        previewEl.textContent = `掉碼-${(betSum + extra).toLocaleString()}`;
+      }
+    }
+
+    function applyStreetSizingToResultingStack() {
+      if (!activeTourney) { showToast('請先建立賽事！', 'warn'); return; }
+      const f = parseFloat(document.getElementById('sizing-flop')?.value) || 0;
+      const t = parseFloat(document.getElementById('sizing-turn')?.value) || 0;
+      const r = parseFloat(document.getElementById('sizing-river')?.value) || 0;
+      const extra = parseFloat(document.getElementById('sizing-pot-gain')?.value) || 0;
+      const wonPot = document.getElementById('chk-sizing-won-pot')?.checked || false;
+
+      const betSum = f + t + r;
+      const netDelta = wonPot ? (betSum + extra) : -(betSum + extra);
+      const updatedStack = Math.max(0, (activeTourney.currentStack || 0) + netDelta);
+
+      const stkInput = document.getElementById('staged-resulting-stack');
+      if (stkInput) stkInput.value = updatedStack;
+
+      const vpipChk = document.getElementById('staged-vpip');
+      if (vpipChk && netDelta !== 0) vpipChk.checked = true;
+
+      const outcomeSelect = document.getElementById('staged-outcome');
+      if (outcomeSelect) {
+        if (netDelta > 0) outcomeSelect.value = 'win';
+        else if (netDelta < 0) outcomeSelect.value = 'loss';
+      }
+
+      showToast(`試算完成 (${netDelta >= 0 ? '+' : ''}${netDelta.toLocaleString()}) ➔ 此手後碼量: ${updatedStack.toLocaleString()}`, 'info');
     }
 
     function onStagedOutcomeChanged(val) {
@@ -1141,10 +1218,23 @@
       const stackVal = parseFloat(document.getElementById('quick-stack-input')?.value);
       if (isNaN(bbVal) && isNaN(stackVal)) return;
 
+      const sbVal = parseFloat(document.getElementById('quick-sb-input')?.value);
       if (!isNaN(bbVal) && bbVal > 0) {
         activeTourney.currentBB = bbVal;
         const sbb = document.getElementById('staged-bb-value');
         if (sbb) sbb.value = bbVal;
+        if (!isNaN(sbVal) && sbVal >= 0) {
+          activeTourney.currentSB = sbVal;
+          const ssb = document.getElementById('staged-sb-value');
+          if (ssb) ssb.value = sbVal;
+        } else {
+          syncAutoSmallBlindByBB(bbVal, 'staged-sb-value');
+          syncAutoSmallBlindByBB(bbVal, 'quick-sb-input');
+        }
+      } else if (!isNaN(sbVal) && sbVal >= 0) {
+        activeTourney.currentSB = sbVal;
+        const ssb = document.getElementById('staged-sb-value');
+        if (ssb) ssb.value = sbVal;
       }
       if (!isNaN(stackVal) && stackVal >= 0) activeTourney.currentStack = stackVal;
 
@@ -1508,7 +1598,7 @@
             <span class="font-bold ${netColor}">淨利: ${net >= 0 ? '+$' : '-$'}${Math.abs(net).toLocaleString()}</span>
           </div>
           <div class="text-[10px] text-slate-400">
-            開始: ${formatLocalDateTime(tourney.startTime)} | 結束: ${formatLocalDateTime(tourney.endTime)} | 耗時: ${tourney.totalMinutes || 0} 分鐘 | 成績: ${escapeHTML(tourney.rank || '完賽')}
+            開始: ${tourney.startTime ? tourney.startTime.replace('T', ' ').slice(0, 16) : '--'} | 結束: ${tourney.endTime ? tourney.endTime.replace('T', ' ').slice(0, 16) : '--'} | 耗時: ${tourney.totalMinutes || 0} 分鐘 | 成績: ${escapeHTML(tourney.rank || '完賽')}
           </div>
         `;
       }
@@ -1866,15 +1956,20 @@ function confirmQuickManualEntry() {
       if (!activeTourney) return;
       document.getElementById('modal-finish').classList.remove('hidden');
 
-      // 預填開始時間 / 結束時間 (一律轉為本地時區；無結束時間則帶入現在)
+      // 預填開始時間
       const startTimeInput = document.getElementById('finish-start-time');
       if (startTimeInput) {
-        startTimeInput.value = toLocalDateTimeInputValue(activeTourney.startTime);
+        startTimeInput.value = activeTourney.startTime ? activeTourney.startTime.slice(0, 16) : '';
       }
+
+      // 預填結束時間 (若有歷史結束時間則顯示，否則預設帶入當下本地時間)
+      const now = new Date();
+      now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+      const nowStr = now.toISOString().slice(0, 16);
 
       const endTimeInput = document.getElementById('finish-end-time');
       if (endTimeInput) {
-        endTimeInput.value = toLocalDateTimeInputValue(activeTourney.endTime || new Date());
+        endTimeInput.value = activeTourney.endTime ? activeTourney.endTime.slice(0, 16) : nowStr;
       }
 
       const cashoutInput = document.getElementById('finish-cashout');
@@ -1943,16 +2038,6 @@ function confirmQuickManualEntry() {
 
       const startDate = customStartTimeStr ? new Date(customStartTimeStr) : new Date(activeTourney.startTime || Date.now());
       const endDate = customEndTimeStr ? new Date(customEndTimeStr) : new Date();
-
-      if (isNaN(startDate.getTime()) || isNaN(endDate.getTime())) {
-        showToast('開始或結束時間格式不正確，請重新選擇！', 'warn');
-        return;
-      }
-      if (endDate < startDate) {
-        showToast('結束時間早於開始時間，請確認日期與時間！', 'warn');
-        return;
-      }
-
       const totalMinutes = Math.max(1, Math.round((endDate - startDate) / 60000));
 
       activeTourney.startTime = startDate.toISOString();
@@ -1964,23 +2049,28 @@ function confirmQuickManualEntry() {
       activeTourney.rank = rank;
       activeTourney.status = 'completed';
 
+      const finishedCopy = JSON.parse(JSON.stringify(activeTourney));
       if (editingOriginTourneyId) {
-        const idx = careerTournaments.findIndex(t => t.id === editingOriginTourneyId);
+        const idx = careerTournaments.findIndex(t => String(t.id) === String(editingOriginTourneyId));
         if (idx !== -1) {
-          careerTournaments[idx] = JSON.parse(JSON.stringify(activeTourney));
+          finishedCopy.id = careerTournaments[idx].id;
+          careerTournaments[idx] = finishedCopy;
         } else {
-          careerTournaments.unshift(JSON.parse(JSON.stringify(activeTourney)));
+          careerTournaments.unshift(finishedCopy);
         }
         showToast('已確認存入並覆蓋原歷史紀錄！如需同步請手動點擊備份至雲端。', 'success');
       } else {
-        careerTournaments.unshift(JSON.parse(JSON.stringify(activeTourney)));
+        careerTournaments.unshift(finishedCopy);
         showToast('🏆 賽事已存入本機！如需同步請至覆盤頁面點擊備份至雲端。', 'success');
       }
 
+      // 先存檔確保 careerTournaments 已寫入 localStorage，再重設工作區
+      localStorage.setItem('poker_system_history', JSON.stringify(careerTournaments));
       closeFinishModal();
       resetLiveWorkspaceToInit();
       switchMainTab('review');
-      saveStorageData(); // 僅儲存於本地，不主動呼叫 uploadToCloud()
+      renderCareerSummary();
+      renderDashboard();
     }
 
     // --- 需求 3: 覆盤回放「備份至雲端」點擊二次確認 ---
@@ -1996,6 +2086,11 @@ function confirmQuickManualEntry() {
       localStorage.setItem('poker_system_active', JSON.stringify(activeTourney));
       localStorage.setItem('poker_system_history', JSON.stringify(careerTournaments));
       localStorage.setItem('poker_system_queue', JSON.stringify(waitingHandQueue));
+      if (editingOriginTourneyId) {
+        localStorage.setItem('poker_system_editing_origin_id', String(editingOriginTourneyId));
+      } else {
+        localStorage.removeItem('poker_system_editing_origin_id');
+      }
     }
 
     function loadStorageData() {
@@ -2006,6 +2101,8 @@ function confirmQuickManualEntry() {
         if (h) careerTournaments = JSON.parse(h);
         const q = localStorage.getItem('poker_system_queue');
         if (q) waitingHandQueue = JSON.parse(q);
+        const eo = localStorage.getItem('poker_system_editing_origin_id');
+        if (eo) editingOriginTourneyId = eo;
         const t = localStorage.getItem('poker_system_table_size');
         if (t) {
           currentTableSize = parseInt(t);
@@ -2298,6 +2395,7 @@ function confirmQuickManualEntry() {
 
       renderHeatmap();
       renderLiveLogs();
+      renderKeyHandNotebook();
       renderDualAxisChart();
       startDurationClock();
     }
@@ -2442,7 +2540,7 @@ function confirmQuickManualEntry() {
 
       dataPoints.push({
         idx: 0,
-        time: activeTourney.startTime ? (toLocalDateTimeInputValue(activeTourney.startTime).slice(11, 16) || '00:00') : '00:00',
+        time: activeTourney.startTime ? activeTourney.startTime.slice(11, 16) : '00:00',
         stack: initStack,
         bb: initBB,
         myBB: initBB > 0 ? parseFloat((initStack / initBB).toFixed(1)) : 0,
@@ -2627,7 +2725,7 @@ function confirmQuickManualEntry() {
             <div class="flex items-center gap-2">
               <span class="font-bold text-white text-sm">${escapeHTML(t.name)}</span>
               <span class="px-1.5 py-0.5 rounded text-[10px] bg-slate-900 border border-slate-700 text-cyan-300 font-mono">${escapeHTML(t.type || 'MTT')}</span>
-              <span class="text-[10px] text-slate-500">${formatLocalDate(t.startTime, t.date || '--')}</span>
+              <span class="text-[10px] text-slate-500">${t.startTime ? t.startTime.slice(0, 10) : t.date || '--'}</span>
             </div>
             <div class="text-[11px] text-slate-400 mt-1 flex flex-wrap gap-x-3 gap-y-0.5 font-mono">
               <span>買入: $${(t.buyin || 0).toLocaleString()}</span>
@@ -2654,4 +2752,125 @@ function confirmQuickManualEntry() {
         </div>`;
       });
       listContainer.innerHTML = html;
+    }
+
+
+    let editingKeyHandId = null;
+
+    function toggleKeyHandNotebook() {
+      const body = document.getElementById('key-hand-notebook-body');
+      const arrow = document.getElementById('kh-drawer-arrow');
+      if (!body) return;
+      const isHidden = body.classList.contains('hidden');
+      body.classList.toggle('hidden', !isHidden);
+      if (isHidden) body.classList.add('flex');
+      else body.classList.remove('flex');
+      if (arrow) arrow.textContent = isHidden ? '▴' : '▾';
+      renderKeyHandNotebook();
+    }
+
+    function clearKeyHandForm() {
+      editingKeyHandId = null;
+      ['kh-hand', 'kh-pos', 'kh-remaining-stack', 'kh-board', 'kh-action-sizing', 'kh-notes'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = '';
+      });
+    }
+
+    function saveKeyHandEntry() {
+      if (!activeTourney) { showToast('請先建立賽事！', 'warn'); return; }
+      if (!Array.isArray(activeTourney.keyHands)) activeTourney.keyHands = [];
+
+      const hand = document.getElementById('kh-hand')?.value.trim().toUpperCase() || '未知牌型';
+      const pos = document.getElementById('kh-pos')?.value.trim().toUpperCase() || currentStagedPos || '--';
+      const board = document.getElementById('kh-board')?.value.trim() || '';
+      const actionSizing = document.getElementById('kh-action-sizing')?.value.trim() || '';
+      const remRaw = document.getElementById('kh-remaining-stack')?.value.trim();
+      const remStack = remRaw !== '' && !isNaN(parseFloat(remRaw)) ? parseFloat(remRaw) : null;
+      const notes = document.getElementById('kh-notes')?.value.trim() || '';
+
+      if (editingKeyHandId) {
+        const target = activeTourney.keyHands.find(k => k.id === editingKeyHandId);
+        if (target) {
+          target.hand = hand;
+          target.pos = pos;
+          target.board = board;
+          target.actionSizing = actionSizing;
+          target.remainingStack = remStack;
+          target.notes = notes;
+          target.updatedAt = new Date().toLocaleTimeString();
+        }
+        editingKeyHandId = null;
+        showToast(`已更新關鍵手牌 ${hand}！`, 'success');
+      } else {
+        activeTourney.keyHands.push({
+          id: 'kh_' + Date.now(),
+          hand,
+          pos,
+          board,
+          actionSizing,
+          remainingStack: remStack,
+          notes,
+          time: new Date().toLocaleTimeString()
+        });
+        showToast(`已存入關鍵手牌筆記：${hand}（可稍後補填後手籌碼）`, 'success');
+      }
+
+      clearKeyHandForm();
+      saveStorageData();
+      renderKeyHandNotebook();
+      if (isAutoSyncEnabled) triggerAutoSyncIfEnabled();
+    }
+
+    function editKeyHandEntry(khId) {
+      if (!activeTourney || !Array.isArray(activeTourney.keyHands)) return;
+      const item = activeTourney.keyHands.find(k => k.id === khId);
+      if (!item) return;
+
+      editingKeyHandId = khId;
+      document.getElementById('kh-hand').value = item.hand || '';
+      document.getElementById('kh-pos').value = item.pos || '';
+      document.getElementById('kh-board').value = item.board || '';
+      document.getElementById('kh-action-sizing').value = item.actionSizing || '';
+      document.getElementById('kh-remaining-stack').value = item.remainingStack !== null && item.remainingStack !== undefined ? item.remainingStack : '';
+      document.getElementById('kh-notes').value = item.notes || '';
+      showToast(`正在編輯關鍵手牌 ${item.hand}，補填後手籌碼後按「存手牌」`, 'info');
+    }
+
+    function deleteKeyHandEntry(khId) {
+      if (!activeTourney || !Array.isArray(activeTourney.keyHands)) return;
+      activeTourney.keyHands = activeTourney.keyHands.filter(k => k.id !== khId);
+      saveStorageData();
+      renderKeyHandNotebook();
+    }
+
+    function renderKeyHandNotebook() {
+      const countEl = document.getElementById('key-hand-count');
+      const listEl = document.getElementById('key-hand-list');
+      const list = (activeTourney && Array.isArray(activeTourney.keyHands)) ? activeTourney.keyHands : [];
+      if (countEl) countEl.textContent = list.length;
+      if (!listEl) return;
+
+      if (list.length === 0) {
+        listEl.innerHTML = '<div class="text-slate-600 italic text-center py-2">尚無關鍵手牌筆記</div>';
+        return;
+      }
+
+      listEl.innerHTML = [...list].reverse().map(item => `
+        <div class="bg-slate-950 border border-slate-800 rounded-lg p-2 flex flex-col gap-0.5">
+          <div class="flex justify-between items-center">
+            <span class="font-bold text-amber-300">${escapeHTML(item.hand)} <span class="text-cyan-300">[${escapeHTML(item.pos)}]</span></span>
+            <div class="flex items-center gap-1.5">
+              <span class="text-[10px] ${item.remainingStack !== null && item.remainingStack !== undefined ? 'text-emerald-400' : 'text-amber-500'}">
+                後手: ${item.remainingStack !== null && item.remainingStack !== undefined ? Number(item.remainingStack).toLocaleString() : '待補'}
+              </span>
+              <button type="button" onclick="editKeyHandEntry('${item.id}')" class="px-1.5 py-0.5 bg-indigo-950 hover:bg-indigo-900 text-indigo-300 rounded text-[10px] cursor-pointer">編輯/補碼</button>
+              <button type="button" onclick="deleteKeyHandEntry('${item.id}')" class="px-1 py-0.5 bg-rose-950 hover:bg-rose-900 text-rose-300 rounded text-[10px] cursor-pointer">✕</button>
+            </div>
+          </div>
+          ${item.board ? `<div class="text-[10px] text-purple-300">牌面: ${escapeHTML(item.board)}</div>` : ''}
+          ${item.actionSizing ? `<div class="text-[10px] text-slate-300">行動/尺度: ${escapeHTML(item.actionSizing)}</div>` : ''}
+          ${item.notes ? `<div class="text-[10px] text-slate-500">備註: ${escapeHTML(item.notes)}</div>` : ''}
+        </div>
+      `).join('');
     }
