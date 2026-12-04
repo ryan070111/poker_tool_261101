@@ -996,6 +996,20 @@
               </select>
             </div>
           </div>
+          <div>
+            <label class="text-[11px] text-slate-400 font-semibold mb-0.5 block">前位動作 / 線路</label>
+            <select id="edit-hand-action" onchange="toggleEditCustomActionInput(this.value)" class="w-full bg-slate-950 border border-slate-700 rounded p-1.5 text-xs text-slate-200">
+              <option value="無人open">無人open</option>
+              <option value="前位open">前位open</option>
+              <option value="長碼OPEN">長碼OPEN</option>
+              <option value="緊人OPEN">緊人OPEN</option>
+              <option value="3-Bet">3-Bet</option>
+              <option value="有人ALL-IN">有人ALL-IN</option>
+              <option value="多家ALL-IN">多家ALL-IN</option>
+              <option value="CUSTOM">✏️ 手動填入...</option>
+            </select>
+            <input type="text" id="edit-hand-action-custom" placeholder="請輸入自訂前位動作" class="hidden mt-1 w-full bg-slate-950 border border-slate-700 rounded p-1.5 text-xs text-amber-300 font-medium">
+          </div>
         </div>
         <div id="edit-row-state-group" class="hidden grid grid-cols-2 gap-2">
           <div>

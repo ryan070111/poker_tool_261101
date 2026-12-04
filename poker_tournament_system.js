@@ -382,11 +382,32 @@
       });
     }
 
+    // 將 Date 或 ISO 字串轉為「本地時區」的 datetime-local 格式 "YYYY-MM-DDTHH:MM"
+    // 注意：傳入空值時回傳當下時間；若要顯示空值請先自行判斷
+    function toLocalDateTimeInputValue(dateOrIso) {
+      const d = dateOrIso ? new Date(dateOrIso) : new Date();
+      if (isNaN(d.getTime())) return '';
+      const local = new Date(d.getTime() - d.getTimezoneOffset() * 60000);
+      return local.toISOString().slice(0, 16);
+    }
+
+    // 顯示用：本地時區 "YYYY-MM-DD HH:MM"，無值回傳 '--'
+    function formatLocalDateTime(iso) {
+      if (!iso) return '--';
+      const v = toLocalDateTimeInputValue(iso);
+      return v ? v.replace('T', ' ') : '--';
+    }
+
+    // 顯示用：本地時區日期 "YYYY-MM-DD"，無值回傳 fallback
+    function formatLocalDate(iso, fallback = '--') {
+      if (!iso) return fallback;
+      const v = toLocalDateTimeInputValue(iso);
+      return v ? v.slice(0, 10) : fallback;
+    }
+
     function initDefaultDateTime() {
       try {
-        const now = new Date();
-        now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
-        const str = now.toISOString().slice(0, 16);
+        const str = toLocalDateTimeInputValue(new Date());
         const timeInput = document.getElementById('init-start-time');
         if (timeInput) timeInput.value = str;
 
@@ -509,7 +530,7 @@
           html += `<div class="bg-slate-950 p-2.5 rounded-xl border border-slate-800 flex justify-between items-center">
             <div>
               <span class="font-bold text-white">${escapeHTML(t.name)}</span>
-              <span class="text-[10px] text-slate-500 ml-1.5">(${t.startTime ? t.startTime.slice(0, 10) : t.date || '--'})</span>
+              <span class="text-[10px] text-slate-500 ml-1.5">(${formatLocalDate(t.startTime, t.date || '--')})</span>
             </div>
             <span class="font-bold ${color}">${net >= 0 ? '+' : ''}${net.toLocaleString()} NTD</span>
           </div>`;
@@ -1237,6 +1258,17 @@
     }
 
     // --- 編輯彈窗 ---
+    function toggleEditCustomActionInput(val) {
+      const input = document.getElementById('edit-hand-action-custom');
+      if (!input) return;
+      if (val === 'CUSTOM') {
+        input.classList.remove('hidden');
+        input.focus();
+      } else {
+        input.classList.add('hidden');
+      }
+    }
+
     function openEditHandModal(logId) {
       if (!activeTourney) return;
       const log = activeTourney.hands.find(x => x.id === logId);
@@ -1270,6 +1302,24 @@
         document.getElementById('edit-hand-code').value = log.hand;
         posSelect.value = log.pos || 'BTN';
         document.getElementById('edit-hand-outcome').value = log.outcome || 'fold';
+
+        const actionSelect = document.getElementById('edit-hand-action');
+        const actionCustom = document.getElementById('edit-hand-action-custom');
+        const presetActions = ['無人open', '前位open', '長碼OPEN', '緊人OPEN', '3-Bet', '有人ALL-IN', '多家ALL-IN'];
+        const curAction = log.actionType || '無人open';
+
+        if (actionSelect && actionCustom) {
+          if (presetActions.includes(curAction)) {
+            actionSelect.value = curAction;
+            actionCustom.value = '';
+            actionCustom.classList.add('hidden');
+          } else {
+            actionSelect.value = 'CUSTOM';
+            actionCustom.value = curAction;
+            actionCustom.classList.remove('hidden');
+          }
+        }
+
         notesEl.disabled = false;
         notesEl.value = log.notes || '';
       } else if (log.type === 'state') {
@@ -1322,6 +1372,14 @@
         log.pos = document.getElementById('edit-hand-pos').value;
         log.outcome = document.getElementById('edit-hand-outcome').value;
         log.isVpip = (log.outcome !== 'fold');
+
+        let editedAction = document.getElementById('edit-hand-action')?.value || '無人open';
+        if (editedAction === 'CUSTOM') {
+          const customVal = document.getElementById('edit-hand-action-custom')?.value.trim();
+          editedAction = customVal ? customVal : '自訂動作';
+        }
+        log.actionType = editedAction;
+
         log.notes = document.getElementById('edit-hand-notes').value.trim();
       } else if (log.type === 'state') {
         log.bb = parseFloat(document.getElementById('edit-state-bb').value) || log.bb;
@@ -1450,7 +1508,7 @@
             <span class="font-bold ${netColor}">淨利: ${net >= 0 ? '+$' : '-$'}${Math.abs(net).toLocaleString()}</span>
           </div>
           <div class="text-[10px] text-slate-400">
-            開始: ${tourney.startTime ? tourney.startTime.replace('T', ' ').slice(0, 16) : '--'} | 結束: ${tourney.endTime ? tourney.endTime.replace('T', ' ').slice(0, 16) : '--'} | 耗時: ${tourney.totalMinutes || 0} 分鐘 | 成績: ${escapeHTML(tourney.rank || '完賽')}
+            開始: ${formatLocalDateTime(tourney.startTime)} | 結束: ${formatLocalDateTime(tourney.endTime)} | 耗時: ${tourney.totalMinutes || 0} 分鐘 | 成績: ${escapeHTML(tourney.rank || '完賽')}
           </div>
         `;
       }
@@ -1808,20 +1866,15 @@ function confirmQuickManualEntry() {
       if (!activeTourney) return;
       document.getElementById('modal-finish').classList.remove('hidden');
 
-      // 預填開始時間
+      // 預填開始時間 / 結束時間 (一律轉為本地時區；無結束時間則帶入現在)
       const startTimeInput = document.getElementById('finish-start-time');
       if (startTimeInput) {
-        startTimeInput.value = activeTourney.startTime ? activeTourney.startTime.slice(0, 16) : '';
+        startTimeInput.value = toLocalDateTimeInputValue(activeTourney.startTime);
       }
-
-      // 預填結束時間 (若有歷史結束時間則顯示，否則預設帶入當下本地時間)
-      const now = new Date();
-      now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
-      const nowStr = now.toISOString().slice(0, 16);
 
       const endTimeInput = document.getElementById('finish-end-time');
       if (endTimeInput) {
-        endTimeInput.value = activeTourney.endTime ? activeTourney.endTime.slice(0, 16) : nowStr;
+        endTimeInput.value = toLocalDateTimeInputValue(activeTourney.endTime || new Date());
       }
 
       const cashoutInput = document.getElementById('finish-cashout');
@@ -1890,6 +1943,16 @@ function confirmQuickManualEntry() {
 
       const startDate = customStartTimeStr ? new Date(customStartTimeStr) : new Date(activeTourney.startTime || Date.now());
       const endDate = customEndTimeStr ? new Date(customEndTimeStr) : new Date();
+
+      if (isNaN(startDate.getTime()) || isNaN(endDate.getTime())) {
+        showToast('開始或結束時間格式不正確，請重新選擇！', 'warn');
+        return;
+      }
+      if (endDate < startDate) {
+        showToast('結束時間早於開始時間，請確認日期與時間！', 'warn');
+        return;
+      }
+
       const totalMinutes = Math.max(1, Math.round((endDate - startDate) / 60000));
 
       activeTourney.startTime = startDate.toISOString();
@@ -2379,7 +2442,7 @@ function confirmQuickManualEntry() {
 
       dataPoints.push({
         idx: 0,
-        time: activeTourney.startTime ? activeTourney.startTime.slice(11, 16) : '00:00',
+        time: activeTourney.startTime ? (toLocalDateTimeInputValue(activeTourney.startTime).slice(11, 16) || '00:00') : '00:00',
         stack: initStack,
         bb: initBB,
         myBB: initBB > 0 ? parseFloat((initStack / initBB).toFixed(1)) : 0,
@@ -2564,7 +2627,7 @@ function confirmQuickManualEntry() {
             <div class="flex items-center gap-2">
               <span class="font-bold text-white text-sm">${escapeHTML(t.name)}</span>
               <span class="px-1.5 py-0.5 rounded text-[10px] bg-slate-900 border border-slate-700 text-cyan-300 font-mono">${escapeHTML(t.type || 'MTT')}</span>
-              <span class="text-[10px] text-slate-500">${t.startTime ? t.startTime.slice(0, 10) : t.date || '--'}</span>
+              <span class="text-[10px] text-slate-500">${formatLocalDate(t.startTime, t.date || '--')}</span>
             </div>
             <div class="text-[11px] text-slate-400 mt-1 flex flex-wrap gap-x-3 gap-y-0.5 font-mono">
               <span>買入: $${(t.buyin || 0).toLocaleString()}</span>
