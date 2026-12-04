@@ -793,12 +793,13 @@
     }
 
     function previewStreetSizing() {
+      const pf = parseFloat(document.getElementById('sizing-preflop')?.value) || 0;
       const f = parseFloat(document.getElementById('sizing-flop')?.value) || 0;
       const t = parseFloat(document.getElementById('sizing-turn')?.value) || 0;
       const r = parseFloat(document.getElementById('sizing-river')?.value) || 0;
       const extra = parseFloat(document.getElementById('sizing-pot-gain')?.value) || 0;
       const wonPot = document.getElementById('chk-sizing-won-pot')?.checked || false;
-      const betSum = f + t + r;
+      const betSum = pf + f + t + r;
       const previewEl = document.getElementById('sizing-calc-preview');
       if (!previewEl) return;
       if (wonPot) {
@@ -810,13 +811,14 @@
 
     function applyStreetSizingToResultingStack() {
       if (!activeTourney) { showToast('請先建立賽事！', 'warn'); return; }
+      const pf = parseFloat(document.getElementById('sizing-preflop')?.value) || 0;
       const f = parseFloat(document.getElementById('sizing-flop')?.value) || 0;
       const t = parseFloat(document.getElementById('sizing-turn')?.value) || 0;
       const r = parseFloat(document.getElementById('sizing-river')?.value) || 0;
       const extra = parseFloat(document.getElementById('sizing-pot-gain')?.value) || 0;
       const wonPot = document.getElementById('chk-sizing-won-pot')?.checked || false;
 
-      const betSum = f + t + r;
+      const betSum = pf + f + t + r;
       const netDelta = wonPot ? (betSum + extra) : -(betSum + extra);
       const updatedStack = Math.max(0, (activeTourney.currentStack || 0) + netDelta);
 

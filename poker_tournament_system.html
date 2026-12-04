@@ -593,23 +593,27 @@
                 </button>
               </div>
 
-              <!-- 可收納的翻牌/轉牌/河牌下注尺寸與收/掉碼試算區 -->
+              <!-- 可收納的翻前/翻牌/轉牌/河牌下注尺寸與收/掉碼試算區 -->
               <div id="street-sizing-drawer" class="hidden bg-slate-950 border border-cyan-800/50 rounded-xl p-2.5 flex flex-col gap-2 text-[11px]">
                 <div class="flex justify-between items-center">
-                  <span class="font-bold text-cyan-300">翻牌 / 轉牌 / 河牌 下注尺寸試算</span>
+                  <span class="font-bold text-cyan-300">翻前 / 翻牌 / 轉牌 / 河牌 下注尺寸試算</span>
                   <span id="sizing-calc-preview" class="font-mono text-[10px] text-slate-400">小計: 0</span>
                 </div>
-                <div class="grid grid-cols-3 gap-1.5">
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
                   <div>
-                    <label class="text-[10px] text-slate-400 block mb-0.5">Flop 下注</label>
+                    <label class="text-[10px] text-amber-300 block mb-0.5">Preflop 翻前</label>
+                    <input type="number" id="sizing-preflop" step="100" min="0" oninput="previewStreetSizing()" placeholder="0" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 font-mono text-amber-300">
+                  </div>
+                  <div>
+                    <label class="text-[10px] text-slate-400 block mb-0.5">Flop 翻牌</label>
                     <input type="number" id="sizing-flop" step="100" min="0" oninput="previewStreetSizing()" placeholder="0" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 font-mono text-amber-300">
                   </div>
                   <div>
-                    <label class="text-[10px] text-slate-400 block mb-0.5">Turn 下注</label>
+                    <label class="text-[10px] text-slate-400 block mb-0.5">Turn 轉牌</label>
                     <input type="number" id="sizing-turn" step="100" min="0" oninput="previewStreetSizing()" placeholder="0" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 font-mono text-amber-300">
                   </div>
                   <div>
-                    <label class="text-[10px] text-slate-400 block mb-0.5">River 下注</label>
+                    <label class="text-[10px] text-slate-400 block mb-0.5">River 河牌</label>
                     <input type="number" id="sizing-river" step="100" min="0" oninput="previewStreetSizing()" placeholder="0" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 font-mono text-amber-300">
                   </div>
                 </div>
